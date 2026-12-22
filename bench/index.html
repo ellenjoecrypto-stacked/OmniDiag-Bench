@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OmniDiag · Repair bench</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#091312;color:#effff9;font:16px/1.55 system-ui}main{margin:auto;max-width:920px;padding:5vw 24px}header,footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}header{padding-bottom:24px;border-bottom:1px solid #315048;font-weight:700}small,a,header span{color:#62efb9}h1{font-size:clamp(30px,5vw,52px);letter-spacing:-.045em;line-height:1.1;margin-bottom:12px}p,label{color:#b2c9c2}form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin:30px 0}button,select{padding:12px 16px;border:1px solid #406457;border-radius:8px;font:inherit;background:#132621;color:white;cursor:pointer}select{display:block;width:100%;margin-top:6px}article{background:#10211d;padding:24px;border:1px solid #28473e;border-radius:14px;margin:16px 0}h2{margin:6px 0;font-size:22px}button:first-child{background:#64edb4;color:#082119;font-weight:700}button:hover{border-color:white}button:disabled{opacity:.5}footer{align-items:center;margin-top:22px}#status{color:#8df2ce}a{text-underline-offset:4px}
+</style><main><header>OmniDiag &nbsp; / &nbsp; Bench <span>● &nbsp; Local database</span></header>
+<h1>Find the next check</h1><p>Choose a symptom to match repair guides. Local retest results adjust their order. No device scans or automatic repairs.</p>
+<form><label>Platform<select id="platform"></select></label><label>Device family<select id="model"></select></label><label>Symptom<select id="topic"></select></label></form>
+<div id="status" role="status"></div><section id="cards"></section>
+<p>Record one result per completed retest. Counts describe past checks on this workstation. They cannot establish the cause of a fault.</p></main>
+<script nonce="TOKEN_HERE">
+const token=document.currentScript.nonce;
+const $=id=>document.getElementById(id);
+async function api(path,data){
+ const r=await fetch('/v1/'+path,{headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},method:data?'POST':'GET',body:JSON.stringify(data)});
+ if(!r.ok)throw Error('Request failed. Check the bench terminal and refresh.');
+ return r.json()
+}
+function options(id,list){$(id).replaceChildren(...Object.entries(list).map(([k,v])=>new Option(v,k)))}
+function add(parent,tag,text){const el=document.createElement(tag);el.textContent=text;parent.append(el);return el}
+async function show(result){
+ const context=Object.fromEntries(['platform','model','topic'].map(k=>[k,$(k).value]));
+ const controls=document.querySelectorAll('select,button');
+ controls.forEach(c=>c.disabled=true);
+ try{
+ const rows=await api(result?'retest':'guides',{...context,...result});
+ $('cards').replaceChildren();
+ $('status').textContent=rows.length?(result?'Retest saved locally. ':'')+rows.length+' matching '+(rows.length===1?'guide':'guides'):'No matching guide. Check the exact model with the manufacturer.';
+ for(const g of rows){
+ const card=add($('cards'),'article','');
+ add(card,'small',g.total?g.passed+' passed / '+g.total+' retests':'No retests yet');
+ add(card,'h2',g.title);add(card,'div',g.note);add(card,'p',g.limit);
+ const link=add(card,'a','Open reference ↗');link.href=g.url;link.target='_blank';link.rel='noopener noreferrer';
+ const actions=add(card,'footer','');
+ for(const passed of [true,false]){
+ const b=add(actions,'button',passed?'Retest passed':'Issue persists');
+ b.onclick=()=>{if(confirm('Save one '+(passed?'passing':'failed')+' retest for '+g.title+'?'))show({guide:g.id,passed})}
+ }
+ }
+ }catch(e){$('status').textContent=e.message}finally{controls.forEach(c=>c.disabled=false)}
+}
+api('catalog').then(({models,topics})=>{
+ options('platform',{android:'Android',ios:'iOS',windows:'Windows',macos:'macOS',linux:'Linux'});
+ options('topic',topics);$('topic').value='system';
+ $('platform').onchange=()=>{options('model',Object.fromEntries(models[$('platform').value].map(m=>[m,m])));show()};
+ $('model').onchange=$('topic').onchange=()=>show();$('platform').onchange()
+}).catch(e=>$('status').textContent=e.message);
+</script></html>
