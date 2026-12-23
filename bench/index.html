@@ -1,11 +1,27 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OmniDiag · Repair bench</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#091312;color:#effff9;font:16px/1.55 system-ui}main{margin:auto;max-width:920px;padding:5vw 24px}header,footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}header{padding-bottom:24px;border-bottom:1px solid #315048;font-weight:700}small,a,header span{color:#62efb9}h1{font-size:clamp(30px,5vw,52px);letter-spacing:-.045em;line-height:1.1;margin-bottom:12px}p,label{color:#b2c9c2}form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin:30px 0}button,select{padding:12px 16px;border:1px solid #406457;border-radius:8px;font:inherit;background:#132621;color:white;cursor:pointer}select{display:block;width:100%;margin-top:6px}article{background:#10211d;padding:24px;border:1px solid #28473e;border-radius:14px;margin:16px 0}h2{margin:6px 0;font-size:22px}button:first-child{background:#64edb4;color:#082119;font-weight:700}button:hover{border-color:white}button:disabled{opacity:.5}footer{align-items:center;margin-top:22px}#status{color:#8df2ce}a{text-underline-offset:4px}
+#ticket input,#ticket textarea{display:block;width:100%;min-width:0;margin-top:5px;background:#091312;color:white;font:inherit;padding:9px;border:1px solid #406457;border-radius:7px}
+#ticket label{min-width:0}#ticket .wide{grid-column:1/-1}
+#sheet{white-space:pre-wrap;overflow-wrap:anywhere;border-top:1px solid #406457;padding-top:16px;font-variant-numeric:tabular-nums}
+@media print{main>*:not(#ticket),#ticket>*:not(#sheet){display:none!important}
+body,main,#ticket,#sheet{background:white;color:black;margin:0;padding:0;border:none}#sheet{font-size:12pt}}
 </style><main><header>OmniDiag &nbsp; / &nbsp; Bench <span>● &nbsp; Local database</span></header>
 <h1>Find the next check</h1><p>Choose a symptom to match repair guides. Local retest results adjust their order. No device scans or automatic repairs.</p>
 <form><label>Platform<select id="platform"></select></label><label>Device family<select id="model"></select></label><label>Symptom<select id="topic"></select></label></form>
 <div id="status" role="status"></div><section id="cards"></section>
-<p>Record one result per completed retest. Counts describe past checks on this workstation. They cannot establish the cause of a fault.</p></main>
+<p>Record one result per completed retest. Counts describe past checks on this workstation. They cannot establish the cause of a fault.</p><article id="ticket">
+<small>SHOP TOOLS / USD</small><h2>Estimate &amp; retest report</h2>
+<p>Use a ticket code only. Never include names, serial numbers, access codes or account details. Print or save as PDF before clearing. Changing device or symptom clears this draft.</p>
+<form id="quote" autocomplete="off">
+<label>Shop name<input id="shop" maxlength="60" required pattern=".*\S.*"></label>
+<label>Ticket code<input id="code" required maxlength="24" pattern="[A-Za-z0-9_-]+"></label>
+<label>Retest status<select id="outcome"><option>Pending</option><option>Passed</option><option>Issue persists</option><option>Inconclusive</option></select></label>
+<label class="wide">Observed issue and checks performed<textarea id="checkNotes" required rows="2" maxlength="420"></textarea></label>
+<label class="wide">Proposed work and exclusions<textarea id="work" required rows="2" maxlength="420"></textarea></label>
+<label>Labor ($)<input id="cost0" type="number" value="0" min="0" max="99999.99" step="0.01" required></label><label>Parts ($)<input id="cost1" type="number" value="0" min="0" max="99999.99" step="0.01" required></label><label>Tax amount ($)<input id="cost2" type="number" value="0" min="0" max="99999.99" step="0.01" required></label>
+<div class="wide"><button type="submit">Print / Save PDF</button> <button type="reset">Clear ticket</button></div></form>
+<div id="sheet"></div></article></main>
 <script nonce="TOKEN_HERE">
 const token=document.currentScript.nonce;
 const $=id=>document.getElementById(id);
@@ -16,9 +32,33 @@ async function api(path,data){
 }
 function options(id,list){$(id).replaceChildren(...Object.entries(list).map(([k,v])=>new Option(v,k)))}
 function add(parent,tag,text){const el=document.createElement(tag);el.textContent=text;parent.append(el);return el}
+const quote=$('quote');
+const currency=cents=>(cents/100).toLocaleString('en-US',{style:'currency',currency:'USD'});
+function preview(){
+ const device=['platform','model','topic'].map(k=>$(k).selectedOptions[0]?.textContent);
+ const fields=['shop','code','checkNotes','work'].map(k=>$(k).value.trim());
+ const costs=[0,1,2].map(n=>Math.round($('cost'+n).valueAsNumber*100));
+ const valid=device.every(Boolean)&&fields.every(Boolean)&&quote.matches(':valid');
+ const total=currency(costs.reduce((a,b)=>a+b,0));
+ $('sheet').textContent=valid?[
+ fields[0]+'   /   '+new Date().toLocaleDateString(), 'ESTIMATE   #'+fields[1],device.join(' • '),'',
+ 'Observed and tested',fields[2],'Technician-reported retest — '+$('outcome').value,'',
+ 'Proposed work',fields[3],'',
+ ...costs.map((v,n)=>['Labor','Parts','Tax'][n]+'   '+currency(v)),'Estimated total   '+total,'',
+ 'Estimate only. Obtain separate approval before starting work. No payment recorded.'
+ ].join('\n'):'Incomplete estimate. Enter ticket details and valid amounts to print.';
+ return valid
+}
+quote.oninput=preview;
+quote.onreset=()=>queueMicrotask(preview);
+quote.onsubmit=e=>{e.preventDefault();if(preview())window.print()};
+window.addEventListener('beforeprint',preview);
+window.addEventListener('pagehide',()=>quote.reset());
+preview();
 async function show(result){
+ if(!result)quote.reset();
  const context=Object.fromEntries(['platform','model','topic'].map(k=>[k,$(k).value]));
- const controls=document.querySelectorAll('select,button');
+ const controls=document.querySelectorAll('main>form select,#cards button');
  controls.forEach(c=>c.disabled=true);
  try{
  const rows=await api(result?'retest':'guides',{...context,...result});
