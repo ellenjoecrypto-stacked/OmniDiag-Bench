@@ -9,7 +9,7 @@ test('specialist roles cover every guide and retain platform scope',()=>{
  for(const g of repairPlaybook){const assigned=assignExperts(g);assert.equal(assigned.at(-1),'qa');assert.ok(assigned.every(r=>roles.has(r)),g.id);assert.equal(new Set(assigned).size,assigned.length);assert.equal(assigned[0],g.platforms.includes('ios')?'ios':g.platforms.includes('android')?'android':'pc')}
 });
 test('all phone topic matches remain discoverable, including expert modules',()=>{
- const examples=[['ios','Apple'],['ios','iPhone USB-C'],['ios','iPhone Lightning'],['android','Samsung'],['android','Pixel'],['android','Other']];
+ const examples=[['ios','Apple'],['ios','iPhone USB-C'],['ios','iPhone Lightning'],['android','Samsung'],['android','Pixel'],['android','Other'],['android','Motorola'],['android','Lenovo'],['android','OnePlus']];
  for(const [platform,model] of examples)for(const topic of repairTopics){
   const results=selectRepairPlaybook({platform,model,topic});assert.ok(results.length,`${platform} ${model} ${topic}`);assert.ok(results.every(g=>g.platforms.includes(platform)&&g.topics.includes(topic)));
  }

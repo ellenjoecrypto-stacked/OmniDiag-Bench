@@ -29,3 +29,8 @@ The local Check connected USB devices button requests a read-only Windows PnP (`
 
 ## Expert team
 Jade now routes the selected symptom to a local specialist roster covering iPhone, Android, power/hardware, connectivity, official software recovery, verification and PCs. Every matching phone guide is visible, with role labels and its original vendor reference; PC results remain capped at three. The roles are rule-based, not separately hosted LLMs. See [expert team and release gates](docs/EXPERT-TEAM.md). Physical testing and customer authorization remain essential.
+
+## Repair resource library
+The bench now includes curated first-party manuals, diagnostic utilities, supported service and privacy-preparation references with review dates and boundaries. Source priority depends on selected platform, manufacturer family and symptom. Motorola, Lenovo and OnePlus Android families, plus Lenovo PC and Surface, now have separate resource routes. These are direct links and original summaries, not scraped vendor instructions or automatic vendor-tool integrations. An independent iFixit reference is link-only; see [resource review](docs/RESOURCE-REVIEW.md).
+
+Developer API: POST `/v1/resources` accepts the same validated context as `/v1/guides`, requires the same local bearer token, and enforces phone safety intake. It only returns stored reference metadata, without opening URLs, executing tools, or writing learning results.

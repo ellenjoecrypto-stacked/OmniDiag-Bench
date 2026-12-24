@@ -177,3 +177,21 @@ test('HTTP expert team is visible, symptom-scoped, and never bypasses safety or 
   assert.equal(generic.status,200);assert.ok(generic.value.every(g=>!g.modelHints));
  });
 });
+
+test('resource endpoint validates context, denies hazardous intake and keeps vendor routing exact',async()=>{
+ await withBench(async api=>{
+  const context={platform:'android',model:'Motorola',topic:'repair',hazard:'none'};
+  const catalog=await api('/v1/catalog');assert.ok(catalog.value.models.android.includes('Motorola'));assert.ok(catalog.value.models.android.includes('OnePlus'));
+  const result=await post(api,'/v1/resources',context);assert.equal(result.status,200);
+  assert.ok(result.value.some(g=>g.id==='motorola-software-fix'));assert.ok(result.value.some(g=>g.id==='motorola-privacy'));
+  assert.ok(!result.value.some(g=>g.provider==='Samsung'||g.id==='pixel-repair'||g.id==='oneplus-support'));
+  assert.equal(result.value.at(-1).kind,'independent');
+  for(const hazard of ['unknown','liquid','heat','swollen','damaged']){const hold=await post(api,'/v1/resources',{...context,hazard});assert.equal(hold.status,409);assert.equal(hold.value.hold,true);assert.equal(hold.value.url,undefined)}
+  assert.equal((await post(api,'/v1/resources',{...context,imei:'fixture'})).status,400);
+  assert.equal((await post(api,'/v1/resources',context,{Authorization:'Bearer invalid'})).status,403);
+  assert.equal((await post(api,'/v1/resources',context,{Origin:'https://not-local.invalid'})).status,403);
+  const guides=await post(api,'/v1/guides',context);assert.ok(guides.value.some(g=>g.id==='motorola-device-help-handoff'));assert.ok(guides.value.every(g=>g.total===0));
+  const other=await post(api,'/v1/resources',{...context,model:'Other'});assert.ok(other.value.every(g=>!g.families));
+  const surface=await post(api,'/v1/resources',{platform:'windows',model:'Surface',topic:'system'});assert.equal(surface.status,200);assert.ok(surface.value.some(g=>g.id==='surface-diag'));
+ });
+});

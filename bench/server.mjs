@@ -6,10 +6,11 @@ import {join} from 'node:path';
 import {homedir} from 'node:os';
 import {execFile} from 'node:child_process';
 import {scanUsb} from './usb.mjs';
+import {selectRepairResources} from '../shared/repairResources.ts';
 import {expertTeam,assignExperts} from '../shared/expertTeam.ts';
 import {selectRepairPlaybook,repairTopicLabels} from '../shared/repairPlaybook.ts';
 
-const models={android:['Other','Samsung','Pixel'],ios:['Apple','iPhone USB-C','iPhone Lightning'],windows:['Other','Dell','HP'],linux:['Other','Dell','HP'],macos:['Apple']};
+const models={android:['Other','Samsung','Pixel','Motorola','Lenovo','OnePlus'],ios:['Apple','iPhone USB-C','iPhone Lightning'],windows:['Other','Dell','HP','Lenovo','Surface'],linux:['Other','Dell','HP','Lenovo'],macos:['Apple']};
 const mobile=new Set(['ios','android']);
 const baseTopics=['boot','power','display','storage','system'];
 const topicsByPlatform=Object.fromEntries(Object.keys(models).map(p=>[p,mobile.has(p)?Object.keys(repairTopicLabels):baseTopics]));
@@ -47,7 +48,8 @@ const server=createServer(async(req,res)=>{
  if(req.url==='/v1/catalog'&&req.method==='GET')return send(200,{models,topics:repairTopicLabels,topicsByPlatform,hazards,expertTeam});
  const write=req.url==='/v1/retest';
  const usb=req.url==='/v1/usb';
- if(req.method!=='POST'||(!write&&!usb&&req.url!=='/v1/guides'))return send(404,'Unknown route');
+ const resources=req.url==='/v1/resources';
+ if(req.method!=='POST'||(!write&&!usb&&!resources&&req.url!=='/v1/guides'))return send(404,'Unknown route');
  if(req.headers['content-type']!=='application/json')return send(415,'Use application/json');
  try{
  let raw='';
@@ -71,6 +73,7 @@ const server=createServer(async(req,res)=>{
   if(typeof hazard!=='string'||!Object.hasOwn(hazards,hazard))return send(400,'Invalid intake status');
   return send(409,{hold:true,message:hazards[hazard]});
  }
+ if(resources)return send(200,selectRepairResources({platform,model,topic}));
  const key=[platform,model,topic].join('/');
  const matches=selectRepairPlaybook({platform,model,topic});
  if(write){

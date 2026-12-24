@@ -16,6 +16,8 @@ copy /y "bench\index.html" "%APP%\bench\" || goto failed
 copy /y "shared\repairPlaybook.ts" "%APP%\shared\" || goto failed
 copy /y "shared\mobilePlaybook.ts" "%APP%\shared\" || goto failed
 copy /y "shared\expertTeam.ts" "%APP%\shared\" || goto failed
+copy /y "shared\repairResources.ts" "%APP%\shared\" || goto failed
+copy /y "shared\vendorExpansion.ts" "%APP%\shared\" || goto failed
 copy /y "shared\iosExpert.ts" "%APP%\shared\" || goto failed
 copy /y "shared\androidExpert.ts" "%APP%\shared\" || goto failed
 copy /y "Start-Bench.cmd" "%APP%\" || goto failed

@@ -1,6 +1,7 @@
 import {mobilePlaybook} from './mobilePlaybook.ts';
 import {iosExpertPlaybook} from './iosExpert.ts';
 import {androidExpertPlaybook} from './androidExpert.ts';
+import {vendorExpansion} from './vendorExpansion.ts';
 type DiagnosticPlatform = "android" | "ios" | "windows" | "linux" | "macos";
 
 export const repairTopics = ["boot", "power", "display", "storage", "system", "usb", "audio", "camera", "network", "cellular", "battery", "firmware", "repair"] as const;
@@ -32,6 +33,7 @@ export const repairPlaybook: readonly PlaybookEntry[] = [
   ...mobilePlaybook,
   ...iosExpertPlaybook,
   ...androidExpertPlaybook,
+  ...vendorExpansion,
   { id:"apple-mobile", title:"Apple iPhone/iPad Diagnostics Mode", url:"https://support.apple.com/en-us/101944", platforms:["ios"], topics:["display","power","system"], note:"Use supported on-device diagnostics to narrow which function fails before specifying a part.", limit:"Confirm model, software and eligibility. No diagnostics were run by OmniDiag." },
   { id:"apple-mac", title:"Apple Diagnostics for Mac", url:"https://support.apple.com/en-us/102550", platforms:["macos"], topics:["boot","power","display","system"], note:"Check whether the symptom is reproducible outside macOS and record any Apple diagnostic reference code.", limit:"Use the startup instructions for the exact Mac hardware. An absent code does not rule out intermittent faults." },
   { id:"pixel", title:"Google Pixel Repair Diagnostics", url:"https://support.google.com/pixelphone/answer/14257407?hl=en", platforms:["android"], topics:["power","display","system"], modelHints:["pixel"], note:"Use the same supported on-device check before and after service to compare the affected function.", limit:"Only supported Pixel devices. The linked page also covers separate software tools; do not treat those as diagnostic steps." },

@@ -1,11 +1,11 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OmniDiag · Mobile repair bench</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#091312;color:#effff9;font:16px/1.55 system-ui}main{margin:auto;max-width:1020px;padding:4vw 24px}header,footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}header{padding-bottom:18px;border-bottom:1px solid #315048;font-weight:700}small,a,header span{color:#62efb9}h1{font-size:clamp(30px,5vw,52px);letter-spacing:-.045em;line-height:1.1;margin-bottom:12px}p,label{color:#b2c9c2}form{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:14px;margin:24px 0}button,select{padding:12px 16px;border:1px solid #406457;border-radius:8px;font:inherit;background:#132621;color:white;cursor:pointer}select{display:block;width:100%;margin-top:6px}article{background:#10211d;padding:24px;border:1px solid #28473e;border-radius:14px;margin:16px 0}h2{margin:6px 0;font-size:22px}h3{font-size:16px;color:#62efb9;margin-bottom:4px}button.primary{background:#64edb4;color:#082119;font-weight:700}button:hover{border-color:white}button:disabled{opacity:.5;cursor:not-allowed}footer{align-items:center;margin-top:18px}#status{color:#8df2ce}#status.hold{background:#422919;border:1px solid #ffb477;color:#ffdfa6;padding:16px;border-radius:10px}a{text-underline-offset:4px}ol,ul{padding-left:24px;margin-top:6px}li{margin:6px 0}.decision{border-left:3px solid #62efb9;padding-left:12px}.warning{font-size:14px;color:#ffce9d}.attest{display:flex;gap:8px;align-items:flex-start;padding:12px;background:#162c23;border-radius:8px;margin-top:12px}.attest input{margin-top:6px}#retry{margin:12px 0}label[hidden],button[hidden]{display:none}.team{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 18px}.team span{font-size:13px;border:1px solid #416b5c;background:#102a24;border-radius:20px;padding:5px 10px;color:#85eabf}.experts{color:#b2c9c2;font-size:14px}.team-block{border:1px solid #315048;padding:14px 18px;border-radius:12px;background:#10211d}
+*{box-sizing:border-box}body{margin:0;background:#091312;color:#effff9;font:16px/1.55 system-ui}main{margin:auto;max-width:1020px;padding:4vw 24px}header,footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}header{padding-bottom:18px;border-bottom:1px solid #315048;font-weight:700}small,a,header span{color:#62efb9}h1{font-size:clamp(30px,5vw,52px);letter-spacing:-.045em;line-height:1.1;margin-bottom:12px}p,label{color:#b2c9c2}form{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:14px;margin:24px 0}button,select{padding:12px 16px;border:1px solid #406457;border-radius:8px;font:inherit;background:#132621;color:white;cursor:pointer}select{display:block;width:100%;margin-top:6px}article{background:#10211d;padding:24px;border:1px solid #28473e;border-radius:14px;margin:16px 0}h2{margin:6px 0;font-size:22px}h3{font-size:16px;color:#62efb9;margin-bottom:4px}button.primary{background:#64edb4;color:#082119;font-weight:700}button:hover{border-color:white}button:disabled{opacity:.5;cursor:not-allowed}footer{align-items:center;margin-top:18px}#status{color:#8df2ce}#status.hold{background:#422919;border:1px solid #ffb477;color:#ffdfa6;padding:16px;border-radius:10px}a{text-underline-offset:4px}ol,ul{padding-left:24px;margin-top:6px}li{margin:6px 0}.decision{border-left:3px solid #62efb9;padding-left:12px}.warning{font-size:14px;color:#ffce9d}.attest{display:flex;gap:8px;align-items:flex-start;padding:12px;background:#162c23;border-radius:8px;margin-top:12px}.attest input{margin-top:6px}#retry{margin:12px 0}label[hidden],button[hidden]{display:none}.team{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 18px}.team span{font-size:13px;border:1px solid #416b5c;background:#102a24;border-radius:20px;padding:5px 10px;color:#85eabf}.experts{color:#b2c9c2;font-size:14px}.team-block{border:1px solid #315048;padding:14px 18px;border-radius:12px;background:#10211d}.resource-list{display:grid;gap:9px}.resource-card{border:1px solid #315048;border-radius:8px;padding:12px}.resource-card h3{margin:4px 0}.resource-card p{margin:4px 0}.resource-card small{display:block}#resources{margin-top:24px}#resources[hidden]{display:none}
 </style><main><header>OmniDiag &nbsp; / &nbsp; Mobile repair bench <span>● &nbsp; Local database</span></header>
 <h1>Diagnose → repair path → retest</h1><p>Jade ranks vendor-sourced checks using locally recorded outcomes, not a live device scan or a cloud AI. Identify the exact device before using a hardware or software procedure.</p>
 <section><button id="scan" type="button" disabled>Check connected USB devices</button><p id="scanStatus" role="status">Optional: for a dry and intact phone only, checks host USB enumeration. Do not connect damaged or overheated devices. Never accesses phone contents or confirms ownership, phone model, connection mode or repair success.</p><ul id="usbList"></ul></section>
 <form><label>Platform<select id="platform"></select></label><label>Device family<select id="model"></select></label><label>Symptom<select id="topic"></select></label><label id="hazardLabel" hidden>Phone safety intake<select id="hazard"></select></label></form>
-<section class="team-block"><h2>Repair expert team</h2><p>Jade routes matching manufacturer guides to specialist roles. The routing is local and rules-based, not a live model conversation.</p><div id="team" class="team"></div></section><div id="status" role="status" aria-live="polite"></div><button id="retry" hidden>Retry saving the same retest</button><section id="cards"></section>
+<section class="team-block"><h2>Repair expert team</h2><p>Jade routes matching manufacturer guides to specialist roles. The routing is local and rules-based, not a live model conversation.</p><div id="team" class="team"></div></section><div id="status" role="status" aria-live="polite"></div><button id="retry" hidden>Retry saving the same retest</button><section id="cards"></section><section id="resources" class="team-block" hidden><h2>Verified repair resource library</h2><p>Official model-specific sources first. Links are references, not automatic repair commands.</p><div id="resourceList" class="resource-list"></div></section>
 <p>Complete the actual check before recording a retest. A passed result is technician-attested and must meet every listed criterion; counts are not proof of a fault or an automatic repair.</p></main>
 <script nonce="TOKEN_HERE">
 const token=document.currentScript.nonce;
@@ -62,10 +62,14 @@ function render(rows,saved=false){
   }
  }
 }
+function renderResources(rows){
+ $('resourceList').replaceChildren();$('resources').hidden=!rows.length;
+ for(const source of rows){const card=add($('resourceList'),'div','');card.className='resource-card';add(card,'small',source.provider+' · '+source.category+' · checked '+source.checked);add(card,'h3',source.name);add(card,'p',source.purpose);add(card,'p',source.boundary).className='warning';const a=add(card,'a','Open '+(source.kind==='manufacturer'?'official reference':'independent reference')+' ↗');a.href=source.url;a.target='_blank';a.rel='noopener noreferrer';}
+}
 async function loadGuides(){
  if(busy||pending)return;
- busy=true;controls();$('cards').replaceChildren();status('Finding matching checks…');
- try{render(await api('guides',context()))}
+ busy=true;controls();$('cards').replaceChildren();renderResources([]);status('Finding matching checks…');
+ try{const ctx=context();const rows=await api('guides',ctx);render(rows);try{renderResources(await api('resources',ctx))}catch{renderResources([]);$('resources').hidden=false;add($('resourceList'),'p','Resource lookup unavailable. Use the guide reference above.')}}
  catch(e){status(e.message,e.hold)}
  finally{busy=false;controls()}
 }
@@ -75,11 +79,11 @@ async function processPending(){
  try{
  const rows=await api('retest',pending);
  pending=null;try{sessionStorage.removeItem('omnidiag-pending')}catch{}
- render(rows,true);
+ render(rows,true);try{renderResources(await api('resources',context()))}catch{renderResources([])}
  }catch(e){
  // On an uncertain network/server failure the same receipt remains available.
  // A definite input/conflict rejection is not silently retried.
- if(e.status&&e.status<500){pending=null;try{sessionStorage.removeItem('omnidiag-pending')}catch{};status('Retest rejected: '+e.message,true);$('cards').replaceChildren()}
+ if(e.status&&e.status<500){pending=null;try{sessionStorage.removeItem('omnidiag-pending')}catch{};status('Retest rejected: '+e.message,true);$('cards').replaceChildren();renderResources([])}
  else status('Save not confirmed. Retry the same receipt; do not create another retest.',true);
  }finally{busy=false;controls()}
 }

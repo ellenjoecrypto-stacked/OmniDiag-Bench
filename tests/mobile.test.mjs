@@ -17,7 +17,7 @@ test('mobile guides have unique ids, sourced workflow and specific retest criter
   assert.ok(g.checks.length>=2, g.id);
   assert.ok(g.retest.length>=2,g.id);
   assert.ok(g.decision&&g.limit);
-  assert.ok(['support.apple.com','support.google.com','www.samsung.com'].includes(new URL(g.url).hostname),g.id);
+  assert.ok(['support.apple.com','support.google.com','www.samsung.com','support.lenovo.com','help.motorola.com','pcsupport.lenovo.com','support.microsoft.com'].includes(new URL(g.url).hostname),g.id);
  }
 });
 test('model and symptoms isolate vendor-specific sources',()=>{
