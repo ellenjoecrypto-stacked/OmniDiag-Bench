@@ -2,11 +2,16 @@
 // runs adb, changes PnP/USB state, or returns identifying instance/serial strings.
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
-import {readdir,readFile} from 'node:fs/promises';
+import {constants} from 'node:fs';
+import {readdir,open} from 'node:fs/promises';
 import {join} from 'node:path';
 const exec=promisify(execFile);
 const vendors=Object.freeze({'05AC':'Apple','04E8':'Samsung','18D1':'Google'});
 const hex=/^[0-9a-f]{4}$/i;
+const USB_ROW_LIMIT=64;
+const DEVICE_PROBE_LIMIT=512;
+const TRANSIENT_DEVICE_ERRORS=new Set(['ENOENT','ENOTDIR','ENODEV','ENXIO','ESTALE']);
+const USB_ATTRIBUTE_BYTES=8;
 export function sanitizeUsbRows(rows){
  if(!Array.isArray(rows))throw Error('Invalid USB snapshot');
  return rows.flatMap(row=>{
@@ -14,17 +19,44 @@ export function sanitizeUsbRows(rows){
   const vid=row.vid.toUpperCase(),pid=row.pid.toUpperCase();
   const vendor=vendors[vid];if(!vendor)return [];
   return [{vid,pid,vendorHint:vendor,status:['ok','error','unknown'].includes(row.status)?row.status:'unknown'}];
- }).slice(0,64);
+ }).slice(0,USB_ROW_LIMIT);
+}
+// Sysfs device directories are normally kernel-created symlinks, so allow those.
+// The attribute itself must be a regular file and not a symlink. Read only enough
+// bytes to validate the four ASCII hex digits and optional final newline.
+async function readUsbAttribute(path){
+ const file=await open(path,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
+ try{
+  if(!(await file.stat()).isFile())return null;
+  const buffer=Buffer.alloc(USB_ATTRIBUTE_BYTES);
+  // As with an unplugged device, a short/invalid read is not evidence.
+  const {bytesRead}=await file.read(buffer,0,buffer.length,0);
+  const value=buffer.subarray(0,bytesRead).toString('ascii');
+  if(![4,5].includes(bytesRead)||!hex.test(value.slice(0,4))||(bytesRead===5&&value[4]!=='\n')||buffer.subarray(0,bytesRead).some(b=>b>127))return null;
+  return value.trim();
+ }finally{await file.close()}
 }
 export async function readLinuxUsb(root='/sys/bus/usb/devices'){
- const entries=await readdir(root);const rows=[];
- for(const entry of entries.slice(0,512)){
-  // Ignore interface names and reject path separators. Only read VID and PID.
-  if(!/^(?:usb\d+|\d+-\d+(?:\.\d+)*)$/.test(entry))continue;
+ const entries=(await readdir(root)).filter(entry=>/^(?:usb\d+|\d+-\d+(?:\.\d+)*)$/.test(entry));
+ // Do not report a false empty snapshot when enumeration cannot complete.
+ if(entries.length>DEVICE_PROBE_LIMIT)throw Error('USB host probe limit reached');
+ const rows=[];
+ for(const entry of entries){
   try{
-   const [vid,pid]=await Promise.all(['idVendor','idProduct'].map(f=>readFile(join(root,entry,f),'utf8')));
-   rows.push({vid:vid.trim(),pid:pid.trim(),status:'unknown'});
-  }catch(e){if(e.code!=='ENOENT'&&e.code!=='ENOTDIR')throw e}
+   // Verify a matching VID/PID pair twice. A disconnect or changed pair is
+   // discarded; this is still a best-effort observation, not identity proof.
+   const pair=async()=>[await readUsbAttribute(join(root,entry,'idVendor')),await readUsbAttribute(join(root,entry,'idProduct'))];
+   const [vid,pid]=await pair();
+   if(!vid||!pid||!Object.hasOwn(vendors,vid.toUpperCase()))continue;
+   const [secondVid,secondPid]=await pair();
+   if(secondVid!==vid||secondPid!==pid)continue;
+   rows.push({vid,pid,status:'unknown'});
+   if(rows.length===USB_ROW_LIMIT)break;
+  }catch(e){
+   // Device removal can race the directory listing and attribute reads.
+   // ELOOP indicates a rejected attribute symlink, not a real USB ID.
+   if(!TRANSIENT_DEVICE_ERRORS.has(e.code)&&e.code!=='ELOOP')throw e;
+  }
  }
  return sanitizeUsbRows(rows);
 }
@@ -45,7 +77,15 @@ $rows=@(Get-PnpDevice -PresentOnly | ForEach-Object {
 } | Select-Object -First 64)
 ConvertTo-Json -InputObject $rows -Compress
 `;
-export function parseWindowsUsb(output){return sanitizeUsbRows(JSON.parse(output))}
+export function parseWindowsUsb(output){
+ // Some Windows PowerShell hosts emit a UTF-8 BOM. Refuse oversize or
+ // malformed responses rather than misreporting them as no matched devices.
+ if(typeof output!=='string'||Buffer.byteLength(output,'utf8')>65536)throw Error('Invalid USB snapshot output');
+ const rows=JSON.parse(output.replace(/^\uFEFF/,''));
+ if(!Array.isArray(rows))throw Error('Invalid USB snapshot');
+ if(rows.some(row=>!row||typeof row.vid!=='string'||typeof row.pid!=='string'||!hex.test(row.vid)||!hex.test(row.pid)))throw Error('Invalid USB snapshot row');
+ return sanitizeUsbRows(rows);
+}
 export async function scanUsb(platform=process.platform){
  if(platform==='linux')return {supported:true,host:'linux',rows:await readLinuxUsb()};
  if(platform==='win32'){

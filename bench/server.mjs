@@ -6,6 +6,7 @@ import {join} from 'node:path';
 import {homedir} from 'node:os';
 import {execFile} from 'node:child_process';
 import {scanUsb} from './usb.mjs';
+import {expertTeam,assignExperts} from '../shared/expertTeam.ts';
 import {selectRepairPlaybook,repairTopicLabels} from '../shared/repairPlaybook.ts';
 
 const models={android:['Other','Samsung','Pixel'],ios:['Apple','iPhone USB-C','iPhone Lightning'],windows:['Other','Dell','HP'],linux:['Other','Dell','HP'],macos:['Apple']};
@@ -43,7 +44,7 @@ const server=createServer(async(req,res)=>{
  if(req.headers.host!==origin.slice(7)||(req.headers.origin&&req.headers.origin!==origin))return send(403,'Local only');
  if(req.url==='/'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(html)}
  if(req.headers.authorization!=='Bearer '+token)return send(403,'Missing session token');
- if(req.url==='/v1/catalog'&&req.method==='GET')return send(200,{models,topics:repairTopicLabels,topicsByPlatform,hazards});
+ if(req.url==='/v1/catalog'&&req.method==='GET')return send(200,{models,topics:repairTopicLabels,topicsByPlatform,hazards,expertTeam});
  const write=req.url==='/v1/retest';
  const usb=req.url==='/v1/usb';
  if(req.method!=='POST'||(!write&&!usb&&req.url!=='/v1/guides'))return send(404,'Unknown route');
@@ -93,7 +94,7 @@ const server=createServer(async(req,res)=>{
  }
  const guides=matches.map(g=>{
  const {passed,total}=lookup.get(key,g.id)||{passed:0,total:0};
- return {...g,passed,total,rank:(passed+2)/(total+4)};
+ return {...g,experts:assignExperts(g),passed,total,rank:(passed+2)/(total+4)};
  }).sort((a,b)=>b.rank-a.rank);
  send(200,guides);
  }catch(e){if(e instanceof SyntaxError)return send(400,'Invalid JSON');send(500,'Unable to process request')}

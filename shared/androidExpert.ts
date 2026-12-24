@@ -1,0 +1,216 @@
+import type { PlaybookEntry } from './repairPlaybook.ts';
+
+// Android specialist's manufacturer-sourced differential work instructions.
+// No device commands, customer data collection, or automatic repairs are provided.
+const guide = (entry: Omit<PlaybookEntry, 'platforms'>): PlaybookEntry =>
+  ({ ...entry, platforms: ['android'] });
+
+export const androidExpertPlaybook: readonly PlaybookEntry[] = [
+  guide({
+    id: 'android-expert-galaxy-charge-limit',
+    title: 'Galaxy: charging stops at a configured percentage',
+    url: 'https://www.samsung.com/us/support/troubleshoot/TSG10013504/',
+    topics: ['power', 'battery'],
+    modelHints: ['samsung', 'galaxy', 'sm-'],
+    note: 'A repeatable plateau at the selected Battery Protection limit may be intentional, not a failed battery.',
+    checks: [
+      'Confirm a dry, undamaged device with no abnormal heat before any plugged-in test.',
+      'Inspect Battery Protection with the owner; record only the enabled mode, configured percentage and observed plateau. Options vary by One UI version.',
+      'Compare charging below the configured cap with compatible known-good power equipment at normal temperature and idle workload; do not disable the protection just to test.',
+    ],
+    decision: 'If charging reaches and stops at the configured cap, explain the expected behavior. If it stops substantially below that cap or disconnects repeatedly, seek Samsung battery/port diagnostics rather than quoting a battery based on the percentage alone.',
+    retest: [
+      'During the agreed observation, the battery level rises from below the configured cap without intermittent disconnect or abnormal heat.',
+      'Observed limit behavior agrees with the chosen protection mode; the owner confirms the requested charging behavior.',
+    ],
+    limit: 'Do not disable the battery protection feature, override temperature limits, deep discharge, or stress-test a suspect battery.',
+  }),
+  guide({
+    id: 'android-expert-galaxy-moisture-alert',
+    title: 'Galaxy: recurring water-drop or moisture alert',
+    url: 'https://www.samsung.com/us/support/troubleshoot/TSG10004905/',
+    topics: ['power', 'usb'],
+    modelHints: ['samsung', 'galaxy', 'sm-'],
+    note: 'Moisture alerts are a protective stop condition, not a software fault to suppress.',
+    checks: [
+      'If the alert is active, unplug immediately and stop bench testing. Do not charge or attach USB while the device or cable is wet, damaged or unusually hot.',
+      'Record only the reported alert and whether exposure or damage is suspected; visually inspect from outside without inserting tools.',
+      'For a persistent alert, use the exact-model manufacturer service route. Only resume ordinary testing after the alert has cleared and the device and cable have been assessed as dry, intact and safe.',
+    ],
+    decision: 'An active alert, corrosion, or suspected liquid damage requires a service hold. An alert that recurs on a dry, intact setup warrants Samsung service; do not treat clearing a warning as proof of a repaired port.',
+    retest: [
+      'Qualified service assessment has cleared the hazard and the protective alert remains absent.',
+      'After clearance, the originally affected charge or data connection works without a recurring warning in the agreed ordinary test.',
+    ],
+    limit: 'Do not override moisture protection, clear protective warnings, use external heat, probe the connector, or attempt wireless charging as a workaround on a suspect device.',
+  }),
+  guide({
+    id: 'android-expert-pixel-usbc-alert',
+    title: 'Pixel: unplug charger or liquid/debris in USB-C warning',
+    url: 'https://support.google.com/pixelphone/answer/9280079',
+    topics: ['usb', 'power'],
+    modelHints: ['pixel'],
+    note: 'A port or cable temperature/moisture alert requires safety triage, not a forced data connection.',
+    checks: [
+      'Disconnect the cable if safe to do so and stop tests while the warning or unusual heat remains.',
+      'Record which warning was observed and inspect the exterior and disconnected cable for visible damage without inserting anything into the connector.',
+      'Google support or an authorized repair provider must assess any recurring alert, burn, melting, corrosion, suspected liquid damage or damaged cable before the normal test is resumed.',
+    ],
+    decision: 'When an alert repeats, retain a safety hold rather than repeatedly reconnecting. If the vendor has cleared the device and no hazards remain, compare only known-good compatible equipment.',
+    retest: [
+      'The device has been assessed safe, is dry and undamaged, and no USB safety message remains.',
+      'Following clearance, the original use of the port succeeds and the warning does not recur.',
+    ],
+    limit: 'No protective-warning suppression, probing, heating, forced USB or alternative charging on a suspect device.',
+  }),
+  guide({
+    id: 'android-expert-safe-mode',
+    title: 'Android: third-party app versus OS-wide failure',
+    url: 'https://support.google.com/android/answer/7665064?hl=en',
+    topics: ['system', 'boot'],
+    note: 'Compare manufacturer-supported Safe Mode with the same ordinary task in normal mode, without treating the result as a definitive hardware diagnosis.',
+    checks: [
+      'On an undamaged device able to boot, identify an ordinary reproducible failure and its usual context; do not capture private content.',
+      'Confirm the owner can unlock the device following restart and consents to restart; use only the exact-model documented Safe Mode procedure.',
+      'Compare the same built-in task in Safe Mode and normal mode. Mark the comparison inconclusive if Safe Mode cannot run the original task.',
+    ],
+    decision: 'If a reproducible problem disappears in Safe Mode, a downloaded app is implicated; investigate recent app changes with owner and app support. If it persists, consider system or hardware diagnosis instead; Safe Mode alone does not establish a failed component.',
+    retest: [
+      'Device exits Safe Mode normally, and owner confirms normal operation after the approved remedy.',
+      'The original task passes in normal mode in a comparable observation window with no repeated freeze or restart.',
+    ],
+    limit: 'No uninstall, disable, data clear, reset or update is performed here. Safe Mode can temporarily change the Home screen; consent to restart first.',
+  }),
+  guide({
+    id: 'android-expert-app-scope',
+    title: 'Android: one app crashes but the phone is otherwise stable',
+    url: 'https://support.google.com/googleplay/answer/2668665',
+    topics: ['system', 'storage'],
+    note: 'A single application failure is not proof of bad storage or corrupt firmware.',
+    checks: [
+      'Use a benign reproducible action in the affected app with the owner present; record a redacted error category, not account contents.',
+      'Compare another trusted app or similar built-in function. Inspect aggregate free storage, installed app version and OS version with permission.',
+      'For network-dependent apps, compare connection availability first. Note any available supported app update without installing it.',
+    ],
+    decision: 'Scope-limited failures go to the app vendor; OS-wide restart or storage errors need the broader system/storage workflow. Before any approved app data change, have the owner verify backup and sign-in recovery.',
+    retest: [
+      'The same affected action and a comparable built-in control action complete normally.',
+      'The original failure no longer recurs in an agreed repeat test and owner confirms expected app data access.',
+    ],
+    limit: 'Do not clear cache/data, force-stop essential services, uninstall, upload logs, reset or install software automatically.',
+  }),
+  guide({
+    id: 'android-expert-pixel-bluetooth-route',
+    title: 'Pixel: Bluetooth connection succeeds but audio route fails',
+    url: 'https://support.google.com/pixelphone/answer/7334382?hl=en',
+    topics: ['audio', 'network'],
+    modelHints: ['pixel'],
+    note: 'A paired accessory can route media and calling audio differently; identify the failed route before opening the phone.',
+    checks: [
+      'Use a trusted, authorized accessory and a plain local test tone. Compare the phone speaker with accessory output at comfortable volume.',
+      'Inspect the selected media output and accessory media/call settings together with the owner; compare supported call and media routes separately, without modifying paired devices.',
+      'Compare a second known-good compatible accessory if available, changing one variable at a time. Avoid any actual driving during car-system checks.',
+    ],
+    decision: 'Failure limited to one accessory or route suggests accessory compatibility, output selection, or service configuration. Persistent failure across known-good accessories and supported routes goes to Google service.',
+    retest: [
+      'The originally failed audio route works with the intended accessory and supported settings.',
+      'A deliberately approved disconnect/reconnect reproduces successful audio output, and phone speaker still works.',
+    ],
+    limit: 'No automatic unpairing, resetting settings, capture of calls, Bluetooth identifiers or diagnostic log submission.',
+  }),
+  guide({
+    id: 'android-expert-galaxy-call-audio',
+    title: 'Galaxy: caller cannot be heard through the earpiece',
+    url: 'https://www.samsung.com/us/support/troubleshoot/TSG10013244/',
+    topics: ['audio', 'cellular'],
+    modelHints: ['samsung', 'galaxy', 'sm-'],
+    note: 'Isolate receiver, loudspeaker, routed audio and mobile service rather than declaring the earpiece defective.',
+    checks: [
+      'Inspect externally for an obstructing case/protector and check current accessibility, call-volume and audio output settings with the owner.',
+      'With consent use a test call to an authorized non-emergency number; compare earpiece and speakerphone at comfortable levels. No call recordings.',
+      'Compare ordinary local media sound separately; record whether the reported issue occurs only in calls, only on one route or during poor reception.',
+    ],
+    decision: 'Only-call failure can involve the carrier or call settings; repeatable loss of one physical route across applicable tests warrants exact-model Samsung service.',
+    retest: [
+      'Owner-approved test call has intelligible audio in the originally affected receiver/speaker route.',
+      'Unchanged supported media and call routes remain functional in a follow-up test.',
+    ],
+    limit: 'Do not remove fitted parts, force high volume, make emergency/premium calls, or expose customer contacts, recordings or carrier account data.',
+  }),
+  guide({
+    id: 'android-expert-pixel-wifi-internet',
+    title: 'Pixel: Wi-Fi connected but Internet unavailable',
+    url: 'https://support.google.com/pixelphone/answer/6183600?hl=en',
+    topics: ['network'],
+    modelHints: ['pixel'],
+    note: 'Wi-Fi association is not evidence of internet access; compare the network path and device separately.',
+    checks: [
+      'Confirm whether the phone associates to the authorized test Wi-Fi or cannot join at all; do not collect SSIDs/passwords.',
+      'With consent compare another device reaching a known public test page on the same Wi-Fi. A cellular fallback could mask the fault; identify actual route without changing settings automatically.',
+      'Compare a second authorized network. If sign-in is required, have the owner complete it privately; never collect or bypass portal credentials.',
+    ],
+    decision: 'If all connected devices fail the same network, refer to network administrator or ISP. A reproducible device-only fault across working networks warrants Pixel support; assess current software settings before parts.',
+    retest: [
+      'The phone associates with the intended approved network and reaches the agreed public test page via Wi-Fi.',
+      'The same result is repeated after an authorized reconnect; no cellular fallback masks the validation.',
+    ],
+    limit: 'No router changes, forgotten networks, mobile-data charges, setting resets, credential collection or unauthorized network probing.',
+  }),
+  guide({
+    id: 'android-expert-pixel-voice-data',
+    title: 'Pixel: calling, messaging or mobile data fails independently',
+    url: 'https://support.google.com/pixelphone/answer/14116080?hl=en',
+    topics: ['cellular'],
+    modelHints: ['pixel'],
+    note: 'A signal indicator alone does not establish that voice, text and cellular data all work.',
+    checks: [
+      'With the owner, verify the intended active line and carrier coverage/outage information; do not collect line number, IMEI, PIN or eSIM credentials.',
+      'If the owner agrees and service is available, compare an ordinary non-premium test call, a benign authorized message and an agreed small data test. Omit tests that could cause unwanted charges.',
+      'Record only which functions pass/fail and whether the fault is location-specific. Check Wi-Fi Calling or multi-line routing with the owner without changing settings.',
+    ],
+    decision: 'A failure isolated to one service can be a carrier plan, provisioning or routing issue. Escalate to the carrier first when eligibility or provisioning is unresolved. Only after confirmation, refer a reproducible device-side fault to Google.',
+    retest: [
+      'The originally affected service succeeds on the authorized line in the agreed location.',
+      'Other approved services still work following the authorized remedy and no repeat dropout is seen.',
+    ],
+    limit: 'No account edits, eSIM transfer, SIM PIN guesses, network-lock bypass, IMEI changes, emergency/premium calls or data charges without consent.',
+  }),
+  guide({
+    id: 'android-expert-pixel-camera-quality',
+    title: 'Pixel: blurry camera, glare or inconsistent focus',
+    url: 'https://support.google.com/pixelcamera/answer/18623896?hl=en',
+    topics: ['camera'],
+    modelHints: ['pixel'],
+    note: 'Distinguish lens obstruction, lighting, focal distance and selected lens from a genuine persistent sensor/optics failure.',
+    checks: [
+      'On an intact dry phone, compare the same plain target under ordinary indirect light, different supported lenses and distances; retain no customer pictures.',
+      'Check for an obstructing accessory or exterior lens contamination. Use vendor-approved care only; never apply pressure to damaged glass.',
+      'Compare the same lens in ordinary supported modes and note whether lines, glare or blur are tied to one configuration.',
+    ],
+    decision: 'If the issue occurs only with a given distance, angle or accessory, explain that condition. A repeatable fault on an unobstructed lens across normal conditions merits exact-model service, not immediate parts replacement.',
+    retest: [
+      'The same lens and agreed test target produce an acceptable sharp image in the same ordinary lighting.',
+      'Repeat the failing condition once, and verify adjacent supported camera modes still work.',
+    ],
+    limit: 'No customer image capture/retention, lens removal, unsafe cleaning or inference of a failed part from one image.',
+  }),
+  guide({
+    id: 'android-expert-galaxy-maintenance-mode',
+    title: 'Galaxy: privacy-preserving repair intake and ownership handback',
+    url: 'https://www.samsung.com/us/support/answer/ANS10003675/',
+    topics: ['repair'],
+    modelHints: ['samsung', 'galaxy', 'sm-'],
+    note: 'Use supported Maintenance Mode as a separate service account on eligible Galaxy devices, without seeing the owner’s private account.',
+    checks: [
+      'Confirm exact model/One UI eligibility, owner authorization, and backup decision; do not record the owner’s lock-screen credentials or backup destination contents.',
+      'Have the owner privately initiate Maintenance Mode on the device when supported. Avoid optional log sharing unless separately approved.',
+      'Document only the reproduced fault and the exact-model manufacturer service route. If the mode is unavailable, agree on an alternative owner-approved service workflow before work.',
+    ],
+    decision: 'Maintenance Mode reduces personal-data exposure; it does not guarantee data preservation, ownership or consent to a reset. Stop when necessary access is absent or data risk exceeds approved scope.',
+    retest: [
+      'The agreed affected-function test passes after authorized service without access to the owner’s account.',
+      'Owner privately exits the service account and confirms original data/access requirements and normal device operation.',
+    ],
+    limit: 'No PIN request, credential retention, recovery bypass, factory reset, automatic account change or third-party upload.',
+  }),
+];
