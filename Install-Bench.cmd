@@ -11,8 +11,10 @@ set "APP=%LOCALAPPDATA%\OmniDiagBench"
 if not exist "%APP%\bench" mkdir "%APP%\bench"
 if not exist "%APP%\shared" mkdir "%APP%\shared"
 copy /y "bench\server.mjs" "%APP%\bench\" || goto failed
+copy /y "bench\usb.mjs" "%APP%\bench\" || goto failed
 copy /y "bench\index.html" "%APP%\bench\" || goto failed
 copy /y "shared\repairPlaybook.ts" "%APP%\shared\" || goto failed
+copy /y "shared\mobilePlaybook.ts" "%APP%\shared\" || goto failed
 copy /y "Start-Bench.cmd" "%APP%\" || goto failed
 echo Installed in "%APP%". Keep this window open during use.
 call "%APP%\Start-Bench.cmd"

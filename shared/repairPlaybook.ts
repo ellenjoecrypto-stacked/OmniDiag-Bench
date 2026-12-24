@@ -1,11 +1,14 @@
+import {mobilePlaybook} from './mobilePlaybook.ts';
 type DiagnosticPlatform = "android" | "ios" | "windows" | "linux" | "macos";
 
-export const repairTopics = ["boot", "power", "display", "storage", "system"] as const;
+export const repairTopics = ["boot", "power", "display", "storage", "system", "usb", "audio", "camera", "network", "cellular", "battery", "firmware", "repair"] as const;
 export type RepairTopic = (typeof repairTopics)[number];
 
 export const repairTopicLabels: Record<RepairTopic, string> = {
   boot: "Won’t boot", power: "Power & charging", display: "Screen & input",
   storage: "Storage", system: "Crashes & errors",
+  usb: "USB data / computer detection", audio: "Audio & microphone", camera: "Camera & flash",
+  network: "Wi-Fi & internet", cellular: "Cellular / SOS", battery: "Battery drain", firmware: "Firmware / official recovery", repair: "Parts & service preparation",
 };
 
 export type PlaybookEntry = {
@@ -17,10 +20,14 @@ export type PlaybookEntry = {
   modelHints?: readonly string[];
   note: string;
   limit: string;
+  checks?: readonly string[];
+  decision?: string;
+  retest?: readonly string[];
 };
 
 // Original triage notes and source links, not copies of vendor guides.
 export const repairPlaybook: readonly PlaybookEntry[] = [
+  ...mobilePlaybook,
   { id:"apple-mobile", title:"Apple iPhone/iPad Diagnostics Mode", url:"https://support.apple.com/en-us/101944", platforms:["ios"], topics:["display","power","system"], note:"Use supported on-device diagnostics to narrow which function fails before specifying a part.", limit:"Confirm model, software and eligibility. No diagnostics were run by OmniDiag." },
   { id:"apple-mac", title:"Apple Diagnostics for Mac", url:"https://support.apple.com/en-us/102550", platforms:["macos"], topics:["boot","power","display","system"], note:"Check whether the symptom is reproducible outside macOS and record any Apple diagnostic reference code.", limit:"Use the startup instructions for the exact Mac hardware. An absent code does not rule out intermittent faults." },
   { id:"pixel", title:"Google Pixel Repair Diagnostics", url:"https://support.google.com/pixelphone/answer/14257407?hl=en", platforms:["android"], topics:["power","display","system"], modelHints:["pixel"], note:"Use the same supported on-device check before and after service to compare the affected function.", limit:"Only supported Pixel devices. The linked page also covers separate software tools; do not treat those as diagnostic steps." },
@@ -38,6 +45,14 @@ const signals: Record<RepairTopic, RegExp> = {
   power: /\b(?:power|battery|charge|charging|shut.?down|charger)\b/i,
   display: /\b(?:display|screen|touchscreen|touch|camera|flicker|keyboard|trackpad)\b/i,
   storage: /\b(?:storage|nvme|sata|ssd|hdd|smartctl|i\/o error|disk|drive)\b/i,
+  usb: /\b(?:usb|mtp|computer detection|not recognized)\b/i,
+  audio: /\b(?:microphone|speaker|audio|sound|earpiece)\b/i,
+  camera: /\b(?:camera|flash|focus)\b/i,
+  network: /\b(?:wifi|wi-fi|bluetooth|router)\b/i,
+  cellular: /\b(?:cellular|sos|no service|mobile signal)\b/i,
+  battery: /\b(?:battery drain|battery health|unexpected shutdown)\b/i,
+  firmware: /\b(?:firmware|recovery|restore error|update error)\b/i,
+  repair: /\b(?:parts|service preparation|repair mode)\b/i,
   system: /\b(?:panic(?:string)?|crash(?:es|ed)?|watchdog|kernel|blue screen|bsod|whea|system error|hang(?:s)?)\b/i,
 };
 
@@ -58,7 +73,7 @@ export function selectRepairPlaybook(input: {
       (!input.topic || entry.topics.includes(input.topic)))
     .map(entry => ({
       entry,
-      score: relevant.filter(topic => entry.topics.includes(topic)).length + (entry.modelHints ? 0.25 : 0),
+      score: relevant.filter(topic => entry.topics.includes(topic)).length + (entry.modelHints ? 0.25 : 0) + (entry.checks ? 0.1 : 0),
     }))
     .filter(match => match.score >= 1)
     .sort((a,b) => b.score - a.score)

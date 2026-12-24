@@ -1,46 +1,113 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OmniDiag · Repair bench</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OmniDiag · Mobile repair bench</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#091312;color:#effff9;font:16px/1.55 system-ui}main{margin:auto;max-width:920px;padding:5vw 24px}header,footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}header{padding-bottom:24px;border-bottom:1px solid #315048;font-weight:700}small,a,header span{color:#62efb9}h1{font-size:clamp(30px,5vw,52px);letter-spacing:-.045em;line-height:1.1;margin-bottom:12px}p,label{color:#b2c9c2}form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin:30px 0}button,select{padding:12px 16px;border:1px solid #406457;border-radius:8px;font:inherit;background:#132621;color:white;cursor:pointer}select{display:block;width:100%;margin-top:6px}article{background:#10211d;padding:24px;border:1px solid #28473e;border-radius:14px;margin:16px 0}h2{margin:6px 0;font-size:22px}button:first-child{background:#64edb4;color:#082119;font-weight:700}button:hover{border-color:white}button:disabled{opacity:.5}footer{align-items:center;margin-top:22px}#status{color:#8df2ce}a{text-underline-offset:4px}
-</style><main><header>OmniDiag &nbsp; / &nbsp; Bench <span>● &nbsp; Local database</span></header>
-<h1>Find the next check</h1><p>Choose a symptom to match repair guides. Local retest results adjust their order. No device scans or automatic repairs.</p>
-<form><label>Platform<select id="platform"></select></label><label>Device family<select id="model"></select></label><label>Symptom<select id="topic"></select></label></form>
-<div id="status" role="status"></div><section id="cards"></section>
-<p>Record one result per completed retest. Counts describe past checks on this workstation. They cannot establish the cause of a fault.</p></main>
+*{box-sizing:border-box}body{margin:0;background:#091312;color:#effff9;font:16px/1.55 system-ui}main{margin:auto;max-width:1020px;padding:4vw 24px}header,footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}header{padding-bottom:18px;border-bottom:1px solid #315048;font-weight:700}small,a,header span{color:#62efb9}h1{font-size:clamp(30px,5vw,52px);letter-spacing:-.045em;line-height:1.1;margin-bottom:12px}p,label{color:#b2c9c2}form{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:14px;margin:24px 0}button,select{padding:12px 16px;border:1px solid #406457;border-radius:8px;font:inherit;background:#132621;color:white;cursor:pointer}select{display:block;width:100%;margin-top:6px}article{background:#10211d;padding:24px;border:1px solid #28473e;border-radius:14px;margin:16px 0}h2{margin:6px 0;font-size:22px}h3{font-size:16px;color:#62efb9;margin-bottom:4px}button.primary{background:#64edb4;color:#082119;font-weight:700}button:hover{border-color:white}button:disabled{opacity:.5;cursor:not-allowed}footer{align-items:center;margin-top:18px}#status{color:#8df2ce}#status.hold{background:#422919;border:1px solid #ffb477;color:#ffdfa6;padding:16px;border-radius:10px}a{text-underline-offset:4px}ol,ul{padding-left:24px;margin-top:6px}li{margin:6px 0}.decision{border-left:3px solid #62efb9;padding-left:12px}.warning{font-size:14px;color:#ffce9d}.attest{display:flex;gap:8px;align-items:flex-start;padding:12px;background:#162c23;border-radius:8px;margin-top:12px}.attest input{margin-top:6px}#retry{margin:12px 0}label[hidden],button[hidden]{display:none}
+</style><main><header>OmniDiag &nbsp; / &nbsp; Mobile repair bench <span>● &nbsp; Local database</span></header>
+<h1>Diagnose → repair path → retest</h1><p>Jade ranks vendor-sourced checks using locally recorded outcomes, not a live device scan or a cloud AI. Identify the exact device before using a hardware or software procedure.</p>
+<section><button id="scan" type="button" disabled>Check connected USB devices</button><p id="scanStatus" role="status">Optional: for a dry and intact phone only, checks host USB enumeration. Do not connect damaged or overheated devices. Never accesses phone contents or confirms ownership, phone model, connection mode or repair success.</p><ul id="usbList"></ul></section>
+<form><label>Platform<select id="platform"></select></label><label>Device family<select id="model"></select></label><label>Symptom<select id="topic"></select></label><label id="hazardLabel" hidden>Phone safety intake<select id="hazard"></select></label></form>
+<div id="status" role="status" aria-live="polite"></div><button id="retry" hidden>Retry saving the same retest</button><section id="cards"></section>
+<p>Complete the actual check before recording a retest. A passed result is technician-attested and must meet every listed criterion; counts are not proof of a fault or an automatic repair.</p></main>
 <script nonce="TOKEN_HERE">
 const token=document.currentScript.nonce;
 const $=id=>document.getElementById(id);
+$('scan').onclick=async()=>{
+ if(!mobile($('platform').value)||$('hazard').value!=='none')return;
+ if(!confirm('Read a local USB host snapshot (vendor/product IDs and coarse status only)?'))return;
+ scanBusy=true;controls();$('usbList').replaceChildren();$('scanStatus').textContent='Checking host enumeration…';
+ try{
+  const result=await api('usb',{confirm:true,hazard:'none'});
+  if(!result.supported){$('scanStatus').textContent='Host enumeration is unavailable on this OS. Use the manufacturer-supported device app.';return}
+  $('scanStatus').textContent=result.rows.length?'Possible matching vendor USB entries. Multiple interfaces may represent one device; these are not phone counts. Review the physical device and perform safety intake.':'No matching vendor USB entries. Charge-only cables, other vendors, an unavailable data connection, or unplugged devices can all cause this. This is not a hardware failure.';
+  for(const row of result.rows)add($('usbList'),'li',row.vendorHint+' · VID '+row.vid+' / PID '+row.pid+' · host status '+row.status);
+ }catch(e){$('scanStatus').textContent=e.message}
+ finally{$('scan').disabled=false}
+};
+const mobile=p=>['ios','android'].includes(p);
+let catalog,pending=null,busy=false,scanBusy=false;
 async function api(path,data){
  const r=await fetch('/v1/'+path,{headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},method:data?'POST':'GET',body:JSON.stringify(data)});
- if(!r.ok)throw Error('Request failed. Check the bench terminal and refresh.');
- return r.json()
+ const body=await r.json();
+ if(!r.ok){const err=Error(typeof body==='string'?body:body.message||'Request failed');err.status=r.status;err.hold=!!body.hold;throw err}
+ return body
 }
 function options(id,list){$(id).replaceChildren(...Object.entries(list).map(([k,v])=>new Option(v,k)))}
 function add(parent,tag,text){const el=document.createElement(tag);el.textContent=text;parent.append(el);return el}
-async function show(result){
- const context=Object.fromEntries(['platform','model','topic'].map(k=>[k,$(k).value]));
- const controls=document.querySelectorAll('select,button');
- controls.forEach(c=>c.disabled=true);
- try{
- const rows=await api(result?'retest':'guides',{...context,...result});
+function context(){const ctx=Object.fromEntries(['platform','model','topic'].map(k=>[k,$(k).value]));if(mobile(ctx.platform))ctx.hazard=$('hazard').value;return ctx}
+function list(card,heading,rows,tag='ol'){add(card,'h3',heading);const el=add(card,tag,'');for(const item of rows)add(el,'li',item)}
+function controls(){$('scan').disabled=busy||scanBusy||!!pending||!mobile($('platform').value)||$('hazard').value!=='none';document.querySelectorAll('select').forEach(c=>c.disabled=busy||scanBusy||!!pending);document.querySelectorAll('article input').forEach(c=>c.disabled=busy||!!pending);document.querySelectorAll('article button').forEach(c=>{c.disabled=busy||!!pending||!c.closest('article').querySelector('input').checked});$('retry').hidden=!pending;$('retry').disabled=busy}
+function status(message,hold=false){$('status').textContent=message;$('status').className=hold?'hold':''}
+function render(rows,saved=false){
  $('cards').replaceChildren();
- $('status').textContent=rows.length?(result?'Retest saved locally. ':'')+rows.length+' matching '+(rows.length===1?'guide':'guides'):'No matching guide. Check the exact model with the manufacturer.';
+ status(rows.length?(saved?'Retest receipt saved. ':'')+rows.length+' matching '+(rows.length===1?'guide':'guides'):'No verified matching guide for this family. Identify exact model and use manufacturer support.');
  for(const g of rows){
- const card=add($('cards'),'article','');
- add(card,'small',g.total?g.passed+' passed / '+g.total+' retests':'No retests yet');
- add(card,'h2',g.title);add(card,'div',g.note);add(card,'p',g.limit);
- const link=add(card,'a','Open reference ↗');link.href=g.url;link.target='_blank';link.rel='noopener noreferrer';
- const actions=add(card,'footer','');
- for(const passed of [true,false]){
- const b=add(actions,'button',passed?'Retest passed':'Issue persists');
- b.onclick=()=>{if(confirm('Save one '+(passed?'passing':'failed')+' retest for '+g.title+'?'))show({guide:g.id,passed})}
+  const card=add($('cards'),'article','');
+  add(card,'small',g.total?g.passed+' passed / '+g.total+' retests':'No retests yet');
+  add(card,'h2',g.title);add(card,'p',g.note);
+  if(g.checks)list(card,'1 · Baseline and safe checks',g.checks);
+  if(g.decision){add(card,'h3','2 · Choose the next repair path');add(card,'p',g.decision).className='decision'}
+  if(g.retest)list(card,'3 · Pass criteria — repeat after service',g.retest,'ul');
+  else list(card,'Retest criteria',['Repeat the original symptom check using the same authorized procedure.','Confirm the issue does not recur; unavailable or ambiguous results are not a pass.'],'ul');
+  add(card,'p',g.limit).className='warning';
+  const link=add(card,'a','Open manufacturer / primary reference ↗');link.href=g.url;link.target='_blank';link.rel='noopener noreferrer';
+  const attest=add(card,'label','');attest.className='attest';const cb=document.createElement('input');cb.type='checkbox';attest.append(cb,document.createTextNode('I performed the baseline and actual retest. I will only mark Passed if all criteria were met.'));
+  cb.onchange=controls;
+  const actions=add(card,'footer','');
+  for(const passed of [true,false]){
+   const b=add(actions,'button',passed?'All criteria passed':'Issue persists');if(passed)b.className='primary';
+   b.onclick=()=>{if(!pending&&!busy&&cb.checked&&confirm('Save one '+(passed?'passing':'failed')+' completed retest?')){
+    pending={...context(),guide:g.id,passed,receipt:crypto.randomUUID(),completed:true};
+    try{sessionStorage.setItem('omnidiag-pending',JSON.stringify(pending))}catch{}
+    processPending();
+   }};
+  }
  }
- }
- }catch(e){$('status').textContent=e.message}finally{controls.forEach(c=>c.disabled=false)}
 }
-api('catalog').then(({models,topics})=>{
- options('platform',{android:'Android',ios:'iOS',windows:'Windows',macos:'macOS',linux:'Linux'});
- options('topic',topics);$('topic').value='system';
- $('platform').onchange=()=>{options('model',Object.fromEntries(models[$('platform').value].map(m=>[m,m])));show()};
- $('model').onchange=$('topic').onchange=()=>show();$('platform').onchange()
-}).catch(e=>$('status').textContent=e.message);
+async function loadGuides(){
+ if(busy||pending)return;
+ busy=true;controls();$('cards').replaceChildren();status('Finding matching checks…');
+ try{render(await api('guides',context()))}
+ catch(e){status(e.message,e.hold)}
+ finally{busy=false;controls()}
+}
+async function processPending(){
+ if(!pending||busy)return;
+ busy=true;controls();
+ try{
+ const rows=await api('retest',pending);
+ pending=null;try{sessionStorage.removeItem('omnidiag-pending')}catch{}
+ render(rows,true);
+ }catch(e){
+ // On an uncertain network/server failure the same receipt remains available.
+ // A definite input/conflict rejection is not silently retried.
+ if(e.status&&e.status<500){pending=null;try{sessionStorage.removeItem('omnidiag-pending')}catch{};status('Retest rejected: '+e.message,true);$('cards').replaceChildren()}
+ else status('Save not confirmed. Retry the same receipt; do not create another retest.',true);
+ }finally{busy=false;controls()}
+}
+$('retry').onclick=processPending;
+function clearUsb(){ $('usbList').replaceChildren();$('scanStatus').textContent='Optional read-only snapshot. Connect only a dry, intact phone after safety intake; displayed results are not carried to a new intake.' }
+function applyPlatform(){
+ clearUsb();
+ const p=$('platform').value;
+ options('model',Object.fromEntries(catalog.models[p].map(m=>[m,m])));
+ options('topic',Object.fromEntries(catalog.topicsByPlatform[p].map(t=>[t,catalog.topics[t]])));
+ $('topic').value='system';$('hazardLabel').hidden=!mobile(p);
+ $('hazard').value='unknown';
+}
+api('catalog').then(data=>{
+ catalog=data;
+ options('platform',{ios:'iPhone / iOS',android:'Android',windows:'Windows',macos:'macOS',linux:'Linux'});
+ options('hazard',{unknown:'Not checked — stop',none:'Dry, intact, no warning signs',liquid:'Liquid / moisture warning',heat:'Abnormal heat / smoke / odor',swollen:'Swollen battery / separation',damaged:'Damaged screen or connector'});
+ $('platform').onchange=()=>{applyPlatform();loadGuides()};
+ $('model').onchange=()=>{clearUsb();$('hazard').value='unknown';loadGuides()};
+ $('topic').onchange=loadGuides; $('hazard').onchange=()=>{clearUsb();loadGuides()};
+ applyPlatform();
+ try{const saved=sessionStorage.getItem('omnidiag-pending');if(saved){
+   const p=JSON.parse(saved);
+   if(p&&catalog.models[p.platform]?.includes(p.model)&&catalog.topicsByPlatform[p.platform]?.includes(p.topic)){
+    pending=p;$('platform').value=p.platform;applyPlatform();$('model').value=p.model;$('topic').value=p.topic;if(mobile(p.platform))$('hazard').value=p.hazard;
+    status('A previous retest save is unconfirmed. Retry that same receipt.',true);controls();return;
+   }
+ }}catch{}
+ loadGuides()
+}).catch(e=>status(e.message,true));
 </script></html>

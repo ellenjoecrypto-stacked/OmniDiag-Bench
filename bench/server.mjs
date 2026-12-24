@@ -5,45 +5,94 @@ import {readFileSync,mkdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {homedir} from 'node:os';
 import {execFile} from 'node:child_process';
+import {scanUsb} from './usb.mjs';
 import {selectRepairPlaybook,repairTopicLabels} from '../shared/repairPlaybook.ts';
 
-const models={android:['Other','Samsung','Pixel'],ios:['Apple'],windows:['Other','Dell','HP'],linux:['Other','Dell','HP'],macos:['Apple']};
+const models={android:['Other','Samsung','Pixel'],ios:['Apple','iPhone USB-C','iPhone Lightning'],windows:['Other','Dell','HP'],linux:['Other','Dell','HP'],macos:['Apple']};
+const mobile=new Set(['ios','android']);
+const baseTopics=['boot','power','display','storage','system'];
+const topicsByPlatform=Object.fromEntries(Object.keys(models).map(p=>[p,mobile.has(p)?Object.keys(repairTopicLabels):baseTopics]));
+const hazards={
+ unknown:'Confirm exterior condition before running checks. Do not guess.',
+ liquid:'Disconnect charging/data accessories. Do not charge or probe a wet connector. Refer to the exact manufacturer moisture guidance.',
+ heat:'Stop normal testing for unusual heat, burn odor or smoke. Do not charge, stress or handle an unsafe device; follow the shop emergency procedure.',
+ swollen:'Stop testing for suspected battery swelling or case separation. Do not press, puncture, charge or disassemble the device.',
+ damaged:'Stop connector/screen testing for exposed conductors, cracked glass or damaged ports. Refer to a qualified technician.'
+};
 const dir=join(process.env.LOCALAPPDATA||homedir(),'OmniDiagBench');
 mkdirSync(dir,{recursive:true,mode:0o700});
 const db=new DatabaseSync(join(dir,'results.sqlite'));
-db.exec('CREATE TABLE IF NOT EXISTS results (context TEXT, guide TEXT, passed INTEGER, total INTEGER, PRIMARY KEY(context,guide))');
+db.exec(`CREATE TABLE IF NOT EXISTS results (context TEXT, guide TEXT, passed INTEGER, total INTEGER, PRIMARY KEY(context,guide));
+CREATE TABLE IF NOT EXISTS retest_receipts (receipt TEXT PRIMARY KEY, context TEXT NOT NULL, guide TEXT NOT NULL, passed INTEGER NOT NULL CHECK(passed IN(0,1)))`);
 const lookup=db.prepare('SELECT passed,total FROM results WHERE context=? AND guide=?');
 const learn=db.prepare('INSERT INTO results VALUES (?,?,?,1) ON CONFLICT(context,guide) DO UPDATE SET passed=passed+excluded.passed,total=total+1');
+const lookupReceipt=db.prepare('SELECT context,guide,passed FROM retest_receipts WHERE receipt=?');
+const addReceipt=db.prepare('INSERT INTO retest_receipts VALUES (?,?,?,?)');
+let scanning=false;
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const token=randomBytes(32).toString('hex');
 const html=readFileSync(new URL('index.html',import.meta.url),'utf8').replace('TOKEN_HERE',token);
+const matchesKeys=(value,keys)=>Object.keys(value).length===keys.length&&keys.every(k=>Object.hasOwn(value,k));
 const server=createServer(async(req,res)=>{
  const origin='http://127.0.0.1:'+server.address().port;
  res.setHeader('Cache-Control','no-store');
  res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'nonce-"+token+"'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
  res.setHeader('Referrer-Policy','no-referrer');
+ res.setHeader('X-Content-Type-Options','nosniff');
  const send=(code,value)=>{res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify(value))};
  if(req.headers.host!==origin.slice(7)||(req.headers.origin&&req.headers.origin!==origin))return send(403,'Local only');
  if(req.url==='/'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(html)}
  if(req.headers.authorization!=='Bearer '+token)return send(403,'Missing session token');
- if(req.url==='/v1/catalog'&&req.method==='GET')return send(200,{models,topics:repairTopicLabels});
+ if(req.url==='/v1/catalog'&&req.method==='GET')return send(200,{models,topics:repairTopicLabels,topicsByPlatform,hazards});
  const write=req.url==='/v1/retest';
- if(req.method!=='POST'||(!write&&req.url!=='/v1/guides'))return send(404,'Unknown route');
+ const usb=req.url==='/v1/usb';
+ if(req.method!=='POST'||(!write&&!usb&&req.url!=='/v1/guides'))return send(404,'Unknown route');
  if(req.headers['content-type']!=='application/json')return send(415,'Use application/json');
  try{
  let raw='';
- for await(const chunk of req){raw+=chunk;if(raw.length>1024)return send(413,'Too large')}
+ for await(const chunk of req){raw+=chunk;if(raw.length>2048)return send(413,'Too large')}
  const input=JSON.parse(raw);
- const {platform,model,topic,guide,passed}=input;
- if(![platform,model,topic].every(v=>typeof v==='string')||!Object.hasOwn(models,platform)||!models[platform].includes(model)||!Object.hasOwn(repairTopicLabels,topic)||Object.keys(input).length!==(write?5:3))return send(400,'Check catalog values');
+ if(!input||typeof input!=='object'||Array.isArray(input))return send(400,'Invalid request');
+ if(usb){
+  if(!matchesKeys(input,['confirm','hazard'])||input.confirm!==true||input.hazard!=='none')return send(400,'Confirm read-only USB snapshot');
+  if(scanning)return send(429,'USB snapshot already running');
+  scanning=true;
+  try{return send(200,await scanUsb())}
+  catch{return send(503,'USB host enumeration unavailable; use manufacturer tools')}
+  finally{scanning=false}
+ }
+ const {platform,model,topic,guide,passed,hazard,receipt,completed}=input;
+ if(![platform,model,topic].every(v=>typeof v==='string')||!Object.hasOwn(models,platform)||!models[platform].includes(model)||!topicsByPlatform[platform].includes(topic))return send(400,'Check catalog values');
+ const keys=['platform','model','topic',...(mobile.has(platform)?['hazard']:[])];
+ if(write)keys.push('guide','passed','receipt','completed');
+ if(!matchesKeys(input,keys))return send(400,'Unexpected or missing fields');
+ if(mobile.has(platform)&&hazard!=='none'){
+  if(typeof hazard!=='string'||!Object.hasOwn(hazards,hazard))return send(400,'Invalid intake status');
+  return send(409,{hold:true,message:hazards[hazard]});
+ }
  const key=[platform,model,topic].join('/');
  const matches=selectRepairPlaybook({platform,model,topic});
  if(write){
- if(typeof passed!=='boolean'||!matches.some(g=>g.id===guide))return send(400,'Invalid retest');
- learn.run(key,guide,Number(passed));
+ if(typeof receipt!=='string'||!uuid.test(receipt)||completed!==true||typeof passed!=='boolean'||!matches.some(g=>g.id===guide))return send(400,'Require a completed matching retest and UUID receipt');
+ // Atomic insert + aggregate update. A lost response can reuse its exact receipt.
+ const normalized=receipt.toLowerCase();
+ db.exec('BEGIN IMMEDIATE');
+ try{
+ const previous=lookupReceipt.get(normalized);
+ if(previous){
+  if(previous.context!==key||previous.guide!==guide||previous.passed!==Number(passed)){
+   db.exec('ROLLBACK');
+   return send(409,'Receipt already used for a different retest');
+  }
+ }else{
+  addReceipt.run(normalized,key,guide,Number(passed));
+  learn.run(key,guide,Number(passed));
+ }
+ db.exec('COMMIT');
+ }catch(e){db.exec('ROLLBACK');throw e}
  }
  const guides=matches.map(g=>{
  const {passed,total}=lookup.get(key,g.id)||{passed:0,total:0};
- // Beta(2,2) prior limits the influence of the first few retests.
  return {...g,passed,total,rank:(passed+2)/(total+4)};
  }).sort((a,b)=>b.rank-a.rank);
  send(200,guides);
