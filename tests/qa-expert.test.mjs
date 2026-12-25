@@ -119,7 +119,7 @@ test('USB UI releases the scan lock on both success and request failure without 
   const callback=new Promise((resolve,reject)=>{finish=fail?()=>reject(Error('fixture failure')):()=>resolve({ok:true,json:async()=>({supported:true,rows:[]})})});
   const input={disabled:false,checked:true},button={disabled:false,closest:()=>({querySelector:()=>input})};
   const node=()=>({disabled:false,value:'',replaceChildren(){},append(){},textContent:''});
-  const nodes=Object.fromEntries(['scan','platform','model','topic','hazard','usbList','scanStatus','retry'].map(k=>[k,node()]));
+  const nodes=Object.fromEntries(['scan','platform','model','topic','hazard','usbList','scanStatus','retry','pixelRegion','pixelDiagnostics','pixelTests','pixelNotice'].map(k=>[k,node()]));
   nodes.platform.value='ios';nodes.model.value='Apple';nodes.topic.value='power';nodes.hazard.value='none';
   const selectors=['platform','model','topic','hazard'].map(k=>nodes[k]);
   const sandbox={

@@ -12,6 +12,7 @@ copy /y "bench\usb.mjs" "%APP%\bench\" || goto failed
 copy /y "bench\phone.mjs" "%APP%\bench\" || goto failed
 copy /y "bench\firmware.mjs" "%APP%\bench\" || goto failed
 copy /y "bench\device-status.mjs" "%APP%\bench\" || goto failed
+copy /y "bench\pixel-diagnostics.mjs" "%APP%\bench\" || goto failed
 copy /y "bench\index.html" "%APP%\bench\" || goto failed
 copy /y "shared\repairPlaybook.ts" "%APP%\shared\" || goto failed
 copy /y "shared\mobilePlaybook.ts" "%APP%\shared\" || goto failed

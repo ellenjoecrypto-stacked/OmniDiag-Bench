@@ -8,7 +8,7 @@
 <section id="readinessPanel" class="team-block"><h2>Workstation readiness</h2><p>Check local prerequisites before attempting any repair. Missing optional adapters do not prevent opening the bench. Presence is not proof of a working phone connection.</p><button id="refreshReadiness" type="button">Recheck installed tools</button><p id="readinessStatus" role="status">Checking prerequisites…</p><ul id="readinessFacts" class="facts"></ul></section>
 <section><button id="scan" type="button" disabled>Check connected USB devices</button><p id="scanStatus" role="status">Optional: for a dry and intact phone only, checks host USB enumeration. Do not connect damaged or overheated devices. Never accesses phone contents or confirms ownership, phone model, connection mode or repair success.</p><ul id="usbList"></ul></section>
 <form><label>Platform<select id="platform"></select></label><label>Device family<select id="model"></select></label><label>Symptom<select id="topic"></select></label><label id="hazardLabel" hidden>Phone safety intake<select id="hazard"></select></label></form>
-<section id="phoneActions" class="team-block" hidden><h2>Live phone repair actions</h2><p>Android: owner unlocks the phone, enables USB debugging and accepts the on-device computer prompt. Use a trusted shop workstation. No automatic access to phone contents.</p><button id="adbScan" type="button">Detect authorized Android USB phone</button> <button id="adbRestart" type="button" disabled>Restart connected Android</button> <button id="adbHealth" type="button" disabled>Read live phone health</button> <button id="adbMirror" type="button" disabled>Open read-only screen mirror</button><p id="adbStatus" role="status">Not connected.</p><ul id="healthFacts" class="facts"></ul><div id="settingsActions"></div><p><a href="https://developer.android.com/tools/releases/platform-tools" target="_blank" rel="noopener noreferrer">Install official Android Platform-Tools</a> · extract the official platform-tools folder into OmniDiagBench/tools/.</p><p><a href="https://github.com/Genymobile/scrcpy/releases/latest" target="_blank" rel="noopener noreferrer">Optional official scrcpy release</a> · extract its contents into OmniDiagBench/tools/scrcpy/ for a display-only session (two-minute limit).</p><p>iPhone: use Firmware service center for the installed Apple Devices or Finder route. No direct native iPhone firmware writing.</p></section>
+<section id="phoneActions" class="team-block" hidden><h2>Live phone repair actions</h2><p>Android: owner unlocks the phone, enables USB debugging and accepts the on-device computer prompt. Use a trusted shop workstation. No automatic access to phone contents.</p><button id="adbScan" type="button">Detect authorized Android USB phone</button> <button id="adbRestart" type="button" disabled>Restart connected Android</button> <button id="adbHealth" type="button" disabled>Read live phone health</button> <button id="adbMirror" type="button" disabled>Open read-only screen mirror</button><p id="adbStatus" role="status">Not connected.</p><ul id="healthFacts" class="facts"></ul><div id="settingsActions"></div><section id="pixelDiagnostics" class="resource-card" hidden><h3>Jade · Pixel diagnostic compatibility</h3><p id="pixelNotice" role="status"></p><label>Verified service region <select id="pixelRegion"><option value="unknown">Not confirmed</option><option value="us">United States</option><option value="other">Outside United States</option></select></label><ul id="pixelTests"></ul><p><a href="https://support.google.com/pixelphone/answer/14140287?hl=en-25" target="_blank" rel="noopener noreferrer">Google Settings diagnostics</a> · <a href="https://support.google.com/pixelphone/answer/14257407" target="_blank" rel="noopener noreferrer">Separate repair diagnostics and manual</a></p></section><p><a href="https://developer.android.com/tools/releases/platform-tools" target="_blank" rel="noopener noreferrer">Install official Android Platform-Tools</a> · extract the official platform-tools folder into OmniDiagBench/tools/.</p><p><a href="https://github.com/Genymobile/scrcpy/releases/latest" target="_blank" rel="noopener noreferrer">Optional official scrcpy release</a> · extract its contents into OmniDiagBench/tools/scrcpy/ for a display-only session (two-minute limit).</p><p>iPhone: use Firmware service center for the installed Apple Devices or Finder route. No direct native iPhone firmware writing.</p></section>
 <section id="deviceStatusDesk" class="team-block"><h2>Device status desk</h2><p>Validate the IMEI format locally before an official authorized lookup. Lost/stolen blacklist, SIM/carrier service restrictions and activation/device protection are separate results. A valid identifier is not proof of ownership.</p><label>15-digit IMEI (local only)<input id="imeiInput" type="password" inputmode="numeric" maxlength="15" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="15 digits"></label><button id="imeiValidate" type="button">Validate IMEI checksum</button> <button id="deviceStatusClear" type="button">Clear desk</button><p id="imeiResult" role="status">No IMEI checked. Input is cleared after validation and never sent to the server.</p><div id="deviceReports" class="shop-grid"></div><button id="deviceAssess" type="button">Review independent reported results</button><p id="deviceDecision" role="status">No status report established.</p><div id="deviceSourceLinks"></div><p class="warning">Shop blacklist checks require an authorized GSMA Device Check account. CTIA's consumer checker is not licensed for commercial repair-shop use. Enter any required identifier privately in the official provider with customer permission; OmniDiag never submits or stores it. Unknown or restricted status is a hold.</p></section>
 <section id="firmwarePanel" class="team-block"><h2>Firmware service center</h2><p>Read installed model, OS, build and patch, then use the manufacturer's supported update/upgrade or software recovery. An update is never selected by USB vendor ID alone. Only the official tool can confirm the available signed version for this device.</p><button id="firmwareBaseline" type="button">Auto-detect installed firmware</button> <button id="firmwareRetest" type="button">Verify version after service</button><p id="firmwareStatus" role="status">No firmware observation yet.</p><ul id="firmwareFacts" class="facts"></ul><div id="firmwareRoute"></div><details><summary>Supported firmware tools &amp; prerequisites</summary><p>Samsung: Smart Switch for normal updates and supported emergency recovery. Proprietary SWTool is not bundled; use only a verified authorized service package. iPhone: Apple Devices on Windows or Finder on Mac. Optional libimobiledevice read-only version inspector requires an existing trusted pairing, no automatic pairing.</p><p><a href="https://github.com/libimobiledevice/libimobiledevice" target="_blank" rel="noopener noreferrer">Optional inspector upstream</a> (verified tools in tools/libimobiledevice). <a href="https://www.samsung.com/us/support/owners/app/smart-switch" target="_blank" rel="noopener noreferrer">Samsung official tool</a> · <a href="https://support.apple.com/en-us/118106" target="_blank" rel="noopener noreferrer">Apple recovery</a></p></details></section>
 <section id="phoneToolkit" class="team-block"><h2>Phone toolkit</h2><p>Native actions, owner-operated manufacturer tools and limitations are labeled separately. No unsupported feature passes as an actual repair.</p><div id="toolkitCards" class="tools-grid"></div><details><summary>Local file copy and integrity check</summary><p>Choose an owner-authorized file visible to this browser (including a file exported from a phone). Compare it with another copy or write a copy to a location the owner selects. Maximum 64 MiB per file. No uploads, names or contents saved to OmniDiag. This is not a full device backup.</p><label>Source file <input type="file" id="sourceFile"></label><br><label>Compare copy <input type="file" id="compareFile"></label><br><button id="checkCopy" type="button">Compare selected files</button> <button id="saveCopy" type="button">Save verified local copy</button><p id="copyResult" role="status">No files selected.</p></details></section>
@@ -23,12 +23,13 @@
 <p>Complete the actual check before recording a retest. A passed result is technician-attested and must meet every listed criterion; counts are not proof of a fault or an automatic repair.</p></main>
 <script nonce="TOKEN_HERE">
 /* DEVICE_STATUS_MODULE */
+/* PIXEL_DIAGNOSTICS_MODULE */
 const token=document.currentScript.nonce;
 const $=id=>document.getElementById(id);
 $('scan').onclick=async()=>{
  if(!mobile($('platform').value)||$('hazard').value!=='none')return;
  if(!confirm('Read a local USB host snapshot (vendor/product IDs and coarse status only)?'))return;
- scanBusy=true;controls();$('usbList').replaceChildren();$('scanStatus').textContent='Checking host enumeration…';
+ clearPixel();scanBusy=true;controls();$('usbList').replaceChildren();$('scanStatus').textContent='Checking host enumeration…';
  try{
   const result=await api('usb',{confirm:true,hazard:'none'});
   if(!result.supported){$('scanStatus').textContent='Host enumeration is unavailable on this OS. Use the manufacturer-supported device app.';return}
@@ -104,9 +105,20 @@ async function processPending(){
 }
 $('retry').onclick=processPending;
 function clearUsb(){ $('usbList').replaceChildren();$('scanStatus').textContent='Optional read-only snapshot. Connect only a dry, intact phone after safety intake; displayed results are not carried to a new intake.' }
-let phoneTicket=null,phoneBusy=false;
+let phoneTicket=null,phoneBusy=false,pixelObservation=null;
+function clearPixel(){pixelObservation=null;$('pixelDiagnostics').hidden=true;$('pixelTests').replaceChildren();$('pixelNotice').textContent='';$('pixelRegion').value='unknown'}
+function renderPixel(){
+ const plan=pixelDiagnosticPlan(pixelObservation,$('pixelRegion').value,$('hazard').value);
+ $('pixelTests').replaceChildren();$('pixelDiagnostics').hidden=!plan;
+ if(!plan)return;
+ $('pixelNotice').textContent='Observed model: '+(pixelObservation.model??'Unavailable')+'. '+plan.notice;
+ const labels={eligible:'Eligible — verify on phone',unavailable:'Unavailable',unknown:'Not confirmed'};
+ for(const test of plan.tests)add($('pixelTests'),'li',test.label+': '+labels[test.status]+'. '+test.reason);
+}
+function observePixel(facts){clearPixel();if($('platform').value==='android'){pixelObservation=facts;renderPixel()}}
+$('pixelRegion').onchange=renderPixel;
 function resetPhone(){
- phoneTicket=null;$('phoneActions').hidden=false;$('adbRestart').disabled=true;$('adbHealth').disabled=true;$('adbMirror').disabled=true;$('healthFacts').replaceChildren();$('settingsActions').replaceChildren();$('adbScan').disabled=phoneBusy||$('platform').value!=='android'||$('hazard').value!=='none';$('adbStatus').textContent=$('platform').value==='android'?'Connect one authorized Android phone, then detect.':'Use the live USB host snapshot and Apple Devices.';
+ clearPixel();phoneTicket=null;$('phoneActions').hidden=false;$('adbRestart').disabled=true;$('adbHealth').disabled=true;$('adbMirror').disabled=true;$('healthFacts').replaceChildren();$('settingsActions').replaceChildren();$('adbScan').disabled=phoneBusy||$('platform').value!=='android'||$('hazard').value!=='none';$('adbStatus').textContent=$('platform').value==='android'?'Connect one authorized Android phone, then detect.':'Use the live USB host snapshot and Apple Devices.';
 }
 function setupShop(){
  resetPhone();
@@ -227,7 +239,7 @@ api('catalog').then(data=>{
   if(!activePhone())return;
   const consent=kind==='health'?'Read only the connected phone’s model, OS, battery and storage summary?':kind==='mirror'?'Owner approves displaying their unlocked phone on this workstation? Hide sensitive content first. No recording, audio or controls. Close the window at any time.':'Open the selected settings screen on the authorized phone? The owner decides all changes.';
   if(!confirm(consent))return;
-  const ticket=phoneTicket;phoneTicket=null;phoneBusy=true;busy=true;controls();
+  clearPixel();const ticket=phoneTicket;phoneTicket=null;phoneBusy=true;busy=true;controls();
   $('adbHealth').disabled=true;$('adbMirror').disabled=true;$('adbRestart').disabled=true;$('adbScan').disabled=true;$('settingsActions').replaceChildren();$('healthFacts').replaceChildren();
   try{
    const result=await api('phone-'+kind,{confirm:true,hazard:'none',ticket,...(kind==='settings'?{action}:{})});
@@ -235,6 +247,7 @@ api('catalog').then(data=>{
     const f=result.facts, val=v=>v===null||v===undefined?'Unavailable':String(v);
     const rows=[['Manufacturer',f.manufacturer],['Model',f.model],['Android',f.release],['Security patch',f.patch],['Boot indicator',f.bootCompleted===null?null:f.bootCompleted?'Complete':'Incomplete'],['Battery charge',f.battery?.percent==null?null:f.battery.percent+'%'],['Charging',f.battery?.charging],['Reported battery health',f.battery?.health],['Battery temperature',f.battery?.temperatureC==null?null:f.battery.temperatureC+' °C'],['Storage free',f.storage?Math.round(f.storage.availableKiB/1024)+' MiB':null],['Storage used',f.storage?f.storage.usedPercent+'%':null]];
     for(const pair of rows)add($('healthFacts'),'li',pair[0]+': '+val(pair[1]));
+    observePixel(f);
     $('adbStatus').textContent=f.flags.includes('battery-health-warning')?'Battery reports a safety warning. Stop ordinary work and follow shop safety intake.':f.flags.includes('low-storage')?'Less than 1 GiB reported available. Review storage with the owner; do not delete files automatically.':'Live fields observed. Unavailable fields are not passes; no repair verdict.';
    }else if(result.status==='mirror-launch-requested')$('adbStatus').textContent='Mirror process started. Confirm the window and actual phone display; close the window when done. Auto-stop after two minutes.';
    else if(result.status==='mirror-tools-missing')$('adbStatus').textContent='Install the official scrcpy release into tools/scrcpy then detect again.';
@@ -251,6 +264,7 @@ api('catalog').then(data=>{
    return;
   }
   const f=result.facts,a=result.assessment;
+  observePixel(f);
   const rows=[['Manufacturer',f.manufacturer],['Model',f.model],['Device code',f.modelCode],['OS installed',f.release],['Build',f.build],['Incremental',f.incremental],['Security patch',f.patch],['Baseband',f.baseband],['Hardware SKU',f.sku],['Samsung PDA',f.pda],['Samsung sales code',f.salesCode],['Boot',f.bootCompleted===undefined?undefined:f.bootCompleted===null?null:f.bootCompleted?'Complete':'Incomplete'],['Battery',f.battery===undefined?undefined:f.battery?.percent==null?null:f.battery.percent+'%'],['Battery health',f.battery===undefined?undefined:f.battery?.health??null],['Storage free',f.storage===undefined?undefined:f.storage?Math.round(f.storage.availableKiB/1024)+' MiB':null]];
   for(const [name,value] of rows){if(value!==undefined)add($('firmwareFacts'),'li',name+': '+(value??'Unavailable'))}
   $('firmwareStatus').textContent=(a.hold?'HOLD: '+a.reasons.join(' '):'Installed software observed.')+' '+a.availability;
@@ -287,7 +301,7 @@ api('catalog').then(data=>{
   const p=$('platform').value;
   if($('hazard').value!=='none'){ $('firmwareStatus').textContent='Clear safe exterior intake first.';return }
   if(!confirm('Read only installed firmware details from the one connected authorized phone? No update is started.'))return;
-  phoneTicket=null;phoneBusy=true;busy=true;controls();$('adbHealth').disabled=true;$('adbMirror').disabled=true;$('adbRestart').disabled=true;$('settingsActions').replaceChildren();
+  clearPixel();phoneTicket=null;phoneBusy=true;busy=true;controls();$('adbHealth').disabled=true;$('adbMirror').disabled=true;$('adbRestart').disabled=true;$('settingsActions').replaceChildren();
   $('firmwareBaseline').disabled=true;$('firmwareRetest').disabled=true;$('firmwareStatus').textContent='Reading connected phone firmware…';
   try{
    if(p==='ios')showFirmware(await api('apple-firmware',{confirm:true,hazard:'none',phase}));
@@ -351,7 +365,7 @@ api('catalog').then(data=>{
  };
  $('adbRestart').onclick=async()=>{
   if(phoneBusy||!phoneTicket||busy||scanBusy||pending||!['boot','system'].includes($('topic').value)||$('platform').value!=='android'||$('hazard').value!=='none'||!confirm('Restart this authorized connected phone? Confirm owner consent and saved work. This is not a factory reset.'))return;
-  const ticket=phoneTicket;phoneTicket=null;phoneBusy=true;busy=true;controls();$('adbRestart').disabled=true;$('adbScan').disabled=true;
+  clearPixel();const ticket=phoneTicket;phoneTicket=null;phoneBusy=true;busy=true;controls();$('adbRestart').disabled=true;$('adbScan').disabled=true;
   try{const r=await api('phone-restart',{confirm:true,hazard:'none',ticket});$('adbStatus').textContent=r.status==='restart-requested'?'ADB accepted the restart request. Wait for startup, reconnect and retest the original issue. Repair not confirmed.':'Restart not confirmed: '+r.status+'. Detect again before any further attempt.';}catch(e){$('adbStatus').textContent=e.message}finally{phoneBusy=false;busy=false;controls();$('adbScan').disabled=$('platform').value!=='android'||$('hazard').value!=='none'}
  };
  $('team').replaceChildren();for(const expert of catalog.expertTeam){const chip=add($('team'),'span',expert.name);chip.title=expert.scope;}

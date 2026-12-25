@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
+import {pixelDiagnosticPlan} from '../bench/pixel-diagnostics.mjs';
 const dir=await mkdtemp(join(tmpdir(),'omni-browser-toolkit-'));
 let server;
 try{
@@ -20,7 +21,7 @@ else if(a[0]==='devices')reply='List of devices attached\\nfixture device usb:1-
 else if(a[0]==='-d'&&a[1]==='get-serialno')reply='fixture';
 else if(a[0]==='-t'&&a[1]==='7'){
  if(a[2]==='get-state')reply='device';
- else if(a[2]==='shell'&&a[3]==='getprop')reply=({'ro.product.manufacturer':'Fixture','ro.product.model':'Test Phone','ro.build.version.release':'16','ro.build.version.security_patch':'2026-12-01','sys.boot_completed':'1','ro.build.display.id':'TEST24','ro.build.version.incremental':'1','ro.product.device':'testdevice','ro.boot.hardware.sku':'TEST','gsm.version.baseband':'TEST1'})[a[4]];
+ else if(a[2]==='shell'&&a[3]==='getprop')reply=({'ro.product.manufacturer':'Google','ro.product.model':'Pixel 8','ro.build.version.release':'16','ro.build.version.security_patch':'2026-12-01','sys.boot_completed':'1','ro.build.display.id':'TEST24','ro.build.version.incremental':'1','ro.product.device':'testdevice','ro.boot.hardware.sku':'TEST','gsm.version.baseband':'TEST1'})[a[4]];
  else if(a[2]==='shell'&&a[3]==='dumpsys'&&a[4]==='battery')reply='level: 81\\nscale: 100\\nstatus: 2\\nhealth: 2\\ntemperature: 300';
  else if(a[2]==='shell'&&a[3]==='df')reply='/dev/block/dm-9 5000000 2000000 3000000 40% /data';
  else if(a[2]==='shell'&&a[3]==='am')reply='Starting: Intent\\nStatus: ok';
@@ -36,6 +37,7 @@ console.log(reply);
  });
 
  const page=await fetch(url).then(r=>r.text());const token=page.match(/<script nonce="([a-f0-9]{64})"/)[1];
+ assert.ok(page.includes('function pixelDiagnosticPlan'));assert.ok(!page.includes('/* PIXEL_DIAGNOSTICS_MODULE */'));
  async function api(path,payload){
   const r=await fetch(url+'/v1/'+path,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(payload)});
   return {status:r.status,body:await r.json()};
@@ -43,7 +45,8 @@ console.log(reply);
  const request={confirm:true,hazard:'none'};
  let scan=await api('phone-scan',request);assert.equal(scan.body.status,'connected');
  const health=await api('phone-health',{...request,ticket:scan.body.ticket});assert.equal(health.body.status,'observed');assert.equal(health.body.facts.battery.percent,81);
- assert.equal(health.body.facts.storage.usedPercent,40);assert.equal(health.body.facts.model,'Test Phone');
+ assert.equal(health.body.facts.storage.usedPercent,40);assert.equal(health.body.facts.model,'Pixel 8');
+ const pixel=pixelDiagnosticPlan(health.body.facts,'us','none');assert.equal(pixel.tests.find(t=>t.id==='touch').status,'unavailable');assert.equal(pixel.tests.find(t=>t.id==='repair-app').status,'eligible');
  assert.equal((await api('phone-health',{...request,ticket:scan.body.ticket})).body.status,'rescan-required');
  scan=await api('phone-scan',request);
  assert.equal((await api('phone-settings',{...request,ticket:scan.body.ticket,action:'wifi; reboot'})).status,400);

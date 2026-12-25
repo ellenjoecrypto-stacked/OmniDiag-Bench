@@ -19,7 +19,7 @@ if [[ "${macos%%.*}" =~ ^[0-9]+$ ]] && (( ${macos%%.*} < 15 )); then
  echo "macOS below 15 is outside Homebrew's current supported macOS baseline; optional tools may fail."
 fi
 source_dir="$(cd "$(dirname "$0")" && pwd)"
-for required in bench/server.mjs bench/index.html shared/repairPlaybook.ts; do
+for required in bench/server.mjs bench/index.html bench/pixel-diagnostics.mjs shared/repairPlaybook.ts; do
  [[ -f "$source_dir/$required" ]] || { echo "Extract the entire OmniDiag ZIP first; missing $required."; exit 1; }
 done
 root="$HOME/Library/Application Support/OmniDiagBench"

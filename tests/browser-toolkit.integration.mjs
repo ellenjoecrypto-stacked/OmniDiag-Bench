@@ -23,7 +23,7 @@ else if(a[0]==='devices')reply='List of devices attached\\nfixture device usb:1-
 else if(a[0]==='-d'&&a[1]==='get-serialno')reply='fixture';
 else if(a[0]==='-t'&&a[1]==='7'){
  if(a[2]==='get-state')reply='device';
- else if(a[2]==='shell'&&a[3]==='getprop')reply=({'ro.product.manufacturer':'Fixture','ro.product.model':'Test Phone','ro.build.version.release':'16','ro.build.version.security_patch':'2026-12-01','sys.boot_completed':'1'})[a[4]];
+ else if(a[2]==='shell'&&a[3]==='getprop')reply=({'ro.product.manufacturer':'Google','ro.product.model':'Pixel 11 Pro','ro.build.version.release':'16','ro.build.version.security_patch':'2026-12-01','sys.boot_completed':'1'})[a[4]];
  else if(a[2]==='shell'&&a[3]==='dumpsys'&&a[4]==='battery')reply='level: 81\\nscale: 100\\nstatus: 2\\nhealth: 2\\ntemperature: 300';
  else if(a[2]==='shell'&&a[3]==='df')reply='/dev/block/dm-9 5000000 2000000 3000000 40% /data';
  else if(a[2]==='shell'&&a[3]==='am')reply='Starting: Intent\\nStatus: ok';
@@ -49,9 +49,18 @@ console.log(reply);
  await page.waitForFunction(()=>document.getElementById('adbStatus').textContent.includes('Authorized USB ADB connection detected'));
  await page.click('#adbHealth');
  await page.waitForFunction(()=>document.getElementById('healthFacts').textContent.includes('81%'));
- assert.match(await page.locator('#healthFacts').innerText(),/Test Phone/);
+ assert.match(await page.locator('#healthFacts').innerText(),/Pixel 11 Pro/);
  assert.match(await page.locator('#healthFacts').innerText(),/Storage used: 40%/);
- await page.click('#adbScan');await page.getByRole('button',{name:'Storage settings',exact:true}).click();
+ await page.waitForSelector('#pixelDiagnostics:not([hidden])');
+ assert.match(await page.locator('#pixelTests').innerText(),/Touch Settings diagnostics: Eligible/);
+ assert.match(await page.locator('#pixelTests').innerText(),/Wi-Fi Settings diagnostics: Not confirmed/);
+ await page.selectOption('#pixelRegion','other');
+ assert.match(await page.locator('#pixelTests').innerText(),/Wi-Fi Settings diagnostics: Unavailable/);
+ await page.selectOption('#pixelRegion','us');
+ assert.match(await page.locator('#pixelTests').innerText(),/Wi-Fi Settings diagnostics: Eligible/);
+ // A new scan must hide the prior observation and clear the region.
+
+ await page.click('#adbScan');assert.equal(await page.locator('#pixelDiagnostics').isVisible(),false);assert.equal(await page.locator('#pixelRegion').inputValue(),'unknown');await page.getByRole('button',{name:'Storage settings',exact:true}).click();
  await page.waitForFunction(()=>document.getElementById('adbStatus').textContent.includes('Android accepted the settings launch'));
  await page.locator('#phoneToolkit details summary').click();
  const file={name:'fixture.bin',mimeType:'application/octet-stream',buffer:Buffer.from('identical')};

@@ -43,7 +43,8 @@ let scanning=false;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const token=randomBytes(32).toString('hex');
 const browserStatusLogic=readFileSync(new URL('device-status.mjs',import.meta.url),'utf8').replace(/^export (?=const |function )/gm,'');
-const html=readFileSync(new URL('index.html',import.meta.url),'utf8').replace('/* DEVICE_STATUS_MODULE */',()=>browserStatusLogic).replace('TOKEN_HERE',token).replace('BENCH_MODE_HERE',developer?'DEVELOPER / isolated test results':'SHOP / local results');
+const browserPixelLogic=readFileSync(new URL('pixel-diagnostics.mjs',import.meta.url),'utf8').replace(/^export (?=const |function )/gm,'');
+const html=readFileSync(new URL('index.html',import.meta.url),'utf8').replace('/* DEVICE_STATUS_MODULE */',()=>browserStatusLogic).replace('/* PIXEL_DIAGNOSTICS_MODULE */',()=>browserPixelLogic).replace('TOKEN_HERE',token).replace('BENCH_MODE_HERE',developer?'DEVELOPER / isolated test results':'SHOP / local results');
 const matchesKeys=(value,keys)=>Object.keys(value).length===keys.length&&keys.every(k=>Object.hasOwn(value,k));
 // Installation preflight only: no remote access, USB connection, shell or firmware
 // action is started. A present executable is not evidence that it can service a phone.
