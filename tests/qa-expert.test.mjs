@@ -156,8 +156,7 @@ test('HTTP expert team is visible, symptom-scoped, and never bypasses safety or 
   for(const [context,lead,expected] of [
    [{platform:'ios',model:'Apple',topic:'power',hazard:'none'},'ios','power'],
    [{platform:'ios',model:'iPhone USB-C',topic:'usb',hazard:'none'},'ios','connectivity'],
-   [{platform:'android',model:'Samsung',topic:'firmware',hazard:'none'},'android','recovery'],
-   [{platform:'windows',model:'Dell',topic:'boot'},'pc','recovery']
+   [{platform:'android',model:'Samsung',topic:'firmware',hazard:'none'},'android','recovery']
   ]){
    const response=await post(api,'/v1/guides',context);assert.equal(response.status,200);
    assert.ok(response.value.length>0,context.topic);
@@ -192,6 +191,21 @@ test('resource endpoint validates context, denies hazardous intake and keeps ven
   assert.equal((await post(api,'/v1/resources',context,{Origin:'https://not-local.invalid'})).status,403);
   const guides=await post(api,'/v1/guides',context);assert.ok(guides.value.some(g=>g.id==='motorola-device-help-handoff'));assert.ok(guides.value.every(g=>g.total===0));
   const other=await post(api,'/v1/resources',{...context,model:'Other'});assert.ok(other.value.every(g=>!g.families));
-  const surface=await post(api,'/v1/resources',{platform:'windows',model:'Surface',topic:'system'});assert.equal(surface.status,200);assert.ok(surface.value.some(g=>g.id==='surface-diag'));
+  const surface=await post(api,'/v1/resources',{platform:'windows',model:'Surface',topic:'system'});assert.equal(surface.status,400);
+ });
+});
+
+test('new shop-review endpoint never writes learning and developer mode blocks live ADB',async()=>{
+ await withBench(async api=>{
+  const cat=await api('/v1/catalog');assert.deepEqual(Object.keys(cat.value.models).sort(),['android','ios']);
+  const input=Object.fromEntries(cat.value.shopStages.map(s=>[s.id,'confirmed']));
+  assert.equal((await post(api,'/v1/shop-review',input)).value.status,'reviewed');
+  assert.equal((await post(api,'/v1/shop-review',{...input,safety:'blocked'})).value.status,'hold');
+  assert.equal((await post(api,'/v1/shop-review',{...input,safety:'unknown'})).value.status,'incomplete');
+  assert.equal((await post(api,'/v1/shop-review',{...input,serial:'private'})).status,400);
+  assert.equal((await post(api,'/v1/shop-review',input,{Authorization:'Bearer invalid'})).status,403);
+  assert.equal((await post(api,'/v1/phone-scan',{confirm:true,hazard:'none'})).status,403);
+  assert.equal((await post(api,'/v1/phone-restart',{confirm:true,hazard:'none',ticket:randomUUID()})).status,403);
+  assert.ok((await post(api,'/v1/guides',intake)).value.every(g=>g.total===0));
  });
 });

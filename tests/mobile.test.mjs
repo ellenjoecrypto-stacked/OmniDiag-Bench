@@ -58,7 +58,7 @@ test('loopback mobile intake, fault matching, authenticated replay-safe learning
   assert.equal((await req('usb',{confirm:true,hazard:'liquid'})).code,400);
   assert.equal((await req('usb',{confirm:false,hazard:'none'})).code,400);
   assert.equal((await req('usb',{confirm:true,hazard:'none',command:'id'})).code,400);
-  let cat=await req('catalog');assert.equal(cat.code,200);assert.ok(cat.body.topicsByPlatform.ios.includes('firmware'));assert.ok(!cat.body.topicsByPlatform.windows.includes('cellular'));
+  let cat=await req('catalog');assert.equal(cat.code,200);assert.ok(cat.body.topicsByPlatform.ios.includes('firmware'));assert.equal(cat.body.topicsByPlatform.windows,undefined);
   assert.equal((await req('catalog',undefined,{Authorization:'Bearer fake'})).code,403);
   assert.equal((await req('catalog',undefined,{Origin:'https://example.com'})).code,403);
   for(const hazard of ['unknown','liquid','swollen','heat','damaged']){
@@ -80,7 +80,7 @@ test('loopback mobile intake, fault matching, authenticated replay-safe learning
   let failed=await req('retest',{...payload,passed:false,receipt:randomUUID()});assert.equal(failed.body.find(x=>x.id===g.id).total,2);assert.equal(failed.body.find(x=>x.id===g.id).passed,1);
   await stop(s.p);s=await start(dir);req=client(s);
   const again=await req('retest',payload);assert.equal(again.body.find(x=>x.id===g.id).total,2);assert.equal(again.body.find(x=>x.id===g.id).passed,1);
-  const pc=await req('guides',{platform:'windows',model:'Dell',topic:'boot'});assert.equal(pc.code,200);assert.equal(pc.body[0].id,'dell');
+  const pc=await req('guides',{platform:'windows',model:'Dell',topic:'boot'});assert.equal(pc.code,400);
  }finally{if(s)await stop(s.p);await rm(dir,{recursive:true,force:true})}
 });
 

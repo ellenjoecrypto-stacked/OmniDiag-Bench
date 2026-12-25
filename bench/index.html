@@ -1,10 +1,13 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OmniDiag · Mobile repair bench</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#091312;color:#effff9;font:16px/1.55 system-ui}main{margin:auto;max-width:1020px;padding:4vw 24px}header,footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}header{padding-bottom:18px;border-bottom:1px solid #315048;font-weight:700}small,a,header span{color:#62efb9}h1{font-size:clamp(30px,5vw,52px);letter-spacing:-.045em;line-height:1.1;margin-bottom:12px}p,label{color:#b2c9c2}form{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:14px;margin:24px 0}button,select{padding:12px 16px;border:1px solid #406457;border-radius:8px;font:inherit;background:#132621;color:white;cursor:pointer}select{display:block;width:100%;margin-top:6px}article{background:#10211d;padding:24px;border:1px solid #28473e;border-radius:14px;margin:16px 0}h2{margin:6px 0;font-size:22px}h3{font-size:16px;color:#62efb9;margin-bottom:4px}button.primary{background:#64edb4;color:#082119;font-weight:700}button:hover{border-color:white}button:disabled{opacity:.5;cursor:not-allowed}footer{align-items:center;margin-top:18px}#status{color:#8df2ce}#status.hold{background:#422919;border:1px solid #ffb477;color:#ffdfa6;padding:16px;border-radius:10px}a{text-underline-offset:4px}ol,ul{padding-left:24px;margin-top:6px}li{margin:6px 0}.decision{border-left:3px solid #62efb9;padding-left:12px}.warning{font-size:14px;color:#ffce9d}.attest{display:flex;gap:8px;align-items:flex-start;padding:12px;background:#162c23;border-radius:8px;margin-top:12px}.attest input{margin-top:6px}#retry{margin:12px 0}label[hidden],button[hidden]{display:none}.team{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 18px}.team span{font-size:13px;border:1px solid #416b5c;background:#102a24;border-radius:20px;padding:5px 10px;color:#85eabf}.experts{color:#b2c9c2;font-size:14px}.team-block{border:1px solid #315048;padding:14px 18px;border-radius:12px;background:#10211d}.resource-list{display:grid;gap:9px}.resource-card{border:1px solid #315048;border-radius:8px;padding:12px}.resource-card h3{margin:4px 0}.resource-card p{margin:4px 0}.resource-card small{display:block}#resources{margin-top:24px}#resources[hidden]{display:none}
-</style><main><header>OmniDiag &nbsp; / &nbsp; Mobile repair bench <span>● &nbsp; Local database</span></header>
-<h1>Diagnose → repair path → retest</h1><p>Jade ranks vendor-sourced checks using locally recorded outcomes, not a live device scan or a cloud AI. Identify the exact device before using a hardware or software procedure.</p>
+.shop-grid{display:grid;gap:10px;margin:14px 0}.shop-step{border-left:3px solid #406457;background:#162722;padding:10px 14px;border-radius:8px}.shop-step p{margin:6px 0;font-size:14px}.shop-step select{max-width:360px}.shop-hold{color:#ffce9d}#shopReview[hidden]{display:none}
+</style><main><header>OmniDiag &nbsp; / &nbsp; Mobile repair bench <span>● &nbsp; BENCH_MODE_HERE</span></header>
+<h1>Connect phone → repair → verify</h1><p>Connect a shop-authorized phone with a working data cable. Start with a live connection, then select a repair route. No simulated device or PC diagnostic results.</p>
 <section><button id="scan" type="button" disabled>Check connected USB devices</button><p id="scanStatus" role="status">Optional: for a dry and intact phone only, checks host USB enumeration. Do not connect damaged or overheated devices. Never accesses phone contents or confirms ownership, phone model, connection mode or repair success.</p><ul id="usbList"></ul></section>
 <form><label>Platform<select id="platform"></select></label><label>Device family<select id="model"></select></label><label>Symptom<select id="topic"></select></label><label id="hazardLabel" hidden>Phone safety intake<select id="hazard"></select></label></form>
+<section id="phoneActions" class="team-block" hidden><h2>Live phone repair actions</h2><p>Android: owner unlocks the phone, enables USB debugging and accepts the on-device computer prompt. Use a trusted shop workstation. No automatic access to phone contents.</p><button id="adbScan" type="button">Detect authorized Android USB phone</button> <button id="adbRestart" type="button" disabled>Restart connected Android</button><p id="adbStatus" role="status">Not connected.</p><p><a href="https://developer.android.com/tools/releases/platform-tools" target="_blank" rel="noopener noreferrer">Install official Android Platform-Tools</a> · extract the official platform-tools folder into OmniDiagBench/tools/.</p><p><a href="https://support.apple.com/guide/devices-windows/update-the-software-on-your-apple-device-mchl0e5e3d56/windows" target="_blank" rel="noopener noreferrer">iPhone: Apple Devices supported software-update route</a> (manual handoff; no native iPhone repair action yet).</p></section>
+<section id="shopReview" class="team-block" hidden><details><summary>Independent repair shop · quality checklist</summary><p>Review before quoting, servicing and returning a phone. No customer details are stored. This checklist is advisory, not a service authorization or proof of repair.</p><div id="shopSteps" class="shop-grid"></div><button id="reviewShop" type="button">Review checklist</button> <button id="resetShop" type="button">Reset checklist</button><p id="shopResult" role="status" class="shop-hold">Not reviewed.</p><details><summary>Primary references and supplier programs</summary><ul id="shopSources"></ul></details></details></section>
 <section class="team-block"><h2>Repair expert team</h2><p>Jade routes matching manufacturer guides to specialist roles. The routing is local and rules-based, not a live model conversation.</p><div id="team" class="team"></div></section><div id="status" role="status" aria-live="polite"></div><button id="retry" hidden>Retry saving the same retest</button><section id="cards"></section><section id="resources" class="team-block" hidden><h2>Verified repair resource library</h2><p>Official model-specific sources first. Links are references, not automatic repair commands.</p><div id="resourceList" class="resource-list"></div></section>
 <p>Complete the actual check before recording a retest. A passed result is technician-attested and must meet every listed criterion; counts are not proof of a fault or an automatic repair.</p></main>
 <script nonce="TOKEN_HERE">
@@ -89,22 +92,66 @@ async function processPending(){
 }
 $('retry').onclick=processPending;
 function clearUsb(){ $('usbList').replaceChildren();$('scanStatus').textContent='Optional read-only snapshot. Connect only a dry, intact phone after safety intake; displayed results are not carried to a new intake.' }
+let phoneTicket=null,phoneBusy=false;
+function resetPhone(){
+ phoneTicket=null;$('phoneActions').hidden=false;$('adbRestart').disabled=true;$('adbScan').disabled=phoneBusy||$('platform').value!=='android'||$('hazard').value!=='none';$('adbStatus').textContent=$('platform').value==='android'?'Connect one authorized Android phone, then detect.':'Use the live USB host snapshot and Apple Devices.';
+}
+function setupShop(){
+ resetPhone();
+ const section=$('shopReview');const isPhone=mobile($('platform').value);section.hidden=!isPhone;
+ $('shopSteps').replaceChildren();$('shopSources').replaceChildren();$('shopResult').textContent='Not reviewed.';
+ if(!isPhone)return;
+ for(const step of catalog.shopStages){
+  const row=add($('shopSteps'),'div','');row.className='shop-step';
+  const label=add(row,'label',step.name);add(row,'p',step.detail);
+  const select=document.createElement('select');select.dataset.shopId=step.id;select.setAttribute('aria-label',step.name);
+  select.replaceChildren(...Object.entries(step.choices).map(([k,v])=>new Option(v,k)));
+  select.onchange=()=>{$('shopResult').textContent='Checklist changed; review again.'};label.append(select);
+ }
+ for(const src of catalog.shopSources.filter(s=>s.platform==='all'||s.platform===$('platform').value)){
+  const li=add($('shopSources'),'li','');const a=add(li,'a',src.name);a.href=src.url;a.target='_blank';a.rel='noopener noreferrer';
+ }
+ $('resetShop').onclick=setupShop;
+ $('reviewShop').onclick=async()=>{
+  const output=$('shopResult'),p=$('platform').value,m=$('model').value,h=$('hazard').value;
+  if(h!=='none'){output.textContent='Safety intake not cleared. Stop ordinary checks.';return}
+  const values=()=>Object.fromEntries([...$('shopSteps').querySelectorAll('select')].map(el=>[el.dataset.shopId,el.value]));
+  const payload=values();
+  try{const result=await api('shop-review',payload);
+   if(p!==$('platform').value||m!==$('model').value||h!==$('hazard').value||JSON.stringify(payload)!==JSON.stringify(values()))return;
+   output.textContent=result.message+' '+[...result.blocked,...result.pending].map(id=>catalog.shopStages.find(s=>s.id===id).name).join(' · ');
+  }catch(e){output.textContent='Review unavailable: '+e.message}
+ };
+}
 function applyPlatform(){
  clearUsb();
  const p=$('platform').value;
  options('model',Object.fromEntries(catalog.models[p].map(m=>[m,m])));
  options('topic',Object.fromEntries(catalog.topicsByPlatform[p].map(t=>[t,catalog.topics[t]])));
  $('topic').value='system';$('hazardLabel').hidden=!mobile(p);
- $('hazard').value='unknown';
+ $('hazard').value='unknown';setupShop();
 }
 api('catalog').then(data=>{
  catalog=data;
+ $('adbScan').onclick=async()=>{
+  if(phoneBusy||busy||scanBusy||pending||$('platform').value!=='android'||$('hazard').value!=='none')return;
+  const contextBefore=JSON.stringify(context());phoneBusy=true;resetPhone();
+  try{const r=await api('phone-scan',{confirm:true,hazard:'none'});if(contextBefore!==JSON.stringify(context()))return;
+   phoneTicket=r.ticket||null;
+   $('adbStatus').textContent=({connected:'Authorized USB ADB connection detected. For boot or system instability, a controlled restart is available.', 'tools-missing':'Install official Platform-Tools into tools/platform-tools, then retry.', 'not-connected':'ADB found no connected devices. Check data cable and device settings.', 'not-authorized':'ADB authorization is missing; owner must approve on the device.', 'usb-unavailable':'No single usable USB ADB device. Disconnect other phones; check owner authorization and drivers.', 'tools-invalid':'Platform-Tools version check failed.', 'tools-unavailable':'ADB unavailable; check installation and USB drivers.'})[r.status]||'Connection unavailable: '+r.status;
+  }catch(e){$('adbStatus').textContent=e.message}finally{phoneBusy=false;$('adbScan').disabled=$('platform').value!=='android'||$('hazard').value!=='none';$('adbRestart').disabled=!phoneTicket||!['boot','system'].includes($('topic').value)}
+ };
+ $('adbRestart').onclick=async()=>{
+  if(phoneBusy||!phoneTicket||busy||scanBusy||pending||!['boot','system'].includes($('topic').value)||$('platform').value!=='android'||$('hazard').value!=='none'||!confirm('Restart this authorized connected phone? Confirm owner consent and saved work. This is not a factory reset.'))return;
+  const ticket=phoneTicket;phoneTicket=null;phoneBusy=true;busy=true;controls();$('adbRestart').disabled=true;$('adbScan').disabled=true;
+  try{const r=await api('phone-restart',{confirm:true,hazard:'none',ticket});$('adbStatus').textContent=r.status==='restart-requested'?'ADB accepted the restart request. Wait for startup, reconnect and retest the original issue. Repair not confirmed.':'Restart not confirmed: '+r.status+'. Detect again before any further attempt.';}catch(e){$('adbStatus').textContent=e.message}finally{phoneBusy=false;busy=false;controls();$('adbScan').disabled=$('platform').value!=='android'||$('hazard').value!=='none'}
+ };
  $('team').replaceChildren();for(const expert of catalog.expertTeam){const chip=add($('team'),'span',expert.name);chip.title=expert.scope;}
- options('platform',{ios:'iPhone / iOS',android:'Android',windows:'Windows',macos:'macOS',linux:'Linux'});
+ options('platform',{ios:'iPhone / iOS',android:'Android'});
  options('hazard',{unknown:'Not checked — stop',none:'Dry, intact, no warning signs',liquid:'Liquid / moisture warning',heat:'Abnormal heat / smoke / odor',swollen:'Swollen battery / separation',damaged:'Damaged screen or connector'});
  $('platform').onchange=()=>{applyPlatform();loadGuides()};
- $('model').onchange=()=>{clearUsb();$('hazard').value='unknown';loadGuides()};
- $('topic').onchange=loadGuides; $('hazard').onchange=()=>{clearUsb();loadGuides()};
+ $('model').onchange=()=>{clearUsb();$('hazard').value='unknown';setupShop();loadGuides()};
+ $('topic').onchange=()=>{setupShop();loadGuides()}; $('hazard').onchange=()=>{clearUsb();setupShop();loadGuides()};
  applyPlatform();
  try{const saved=sessionStorage.getItem('omnidiag-pending');if(saved){
    const p=JSON.parse(saved);
