@@ -61,5 +61,13 @@ test('Windows parser handles BOM and rejects malformed or excessive output witho
 });
 
 test('Unsupported OS returns unavailable without scanning',async()=>{
- assert.deepEqual(await scanUsb('darwin'),{supported:false,host:'other',rows:[]});
+ assert.deepEqual(await scanUsb('freebsd'),{supported:false,host:'other',rows:[]});
+});
+
+test('macOS system_profiler parser exposes only phone vendor hints and drops serials',async()=>{
+ const {parseMacUsb}=await import('../bench/usb.mjs');
+ const rows=parseMacUsb(JSON.stringify({SPUSBDataType:[{_name:'Bus',_items:[{vendor_id:'0x05ac (Apple Inc.)',product_id:'0x12a8',serial_num:'PRIVATE-DEVICE'},{vendor_id:'0x04e8 (Samsung)',product_id:'0x6860',serial_num:'PRIVATE-2'}]}]}));
+ assert.equal(rows.length,2);assert.equal(rows[0].vendorHint,'Apple');assert.equal(rows[1].vendorHint,'Samsung');
+ assert.doesNotMatch(JSON.stringify(rows),/PRIVATE|serial/);
+ assert.throws(()=>parseMacUsb('{}'),/Invalid Mac USB tree/);
 });

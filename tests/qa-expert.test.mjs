@@ -222,3 +222,13 @@ test('phone toolkit catalog provides capability labels and developer mode blocks
   assert.equal((await post(api,'/v1/phone-settings',{...request,action:'wifi'},{Authorization:'Bearer invalid'})).status,403);
  });
 });
+
+test('developer mode denies new firmware paths, catalog includes correct official vendor routes',async()=>{
+ await withBench(async api=>{
+  const cat=await api('/v1/catalog');assert.ok(cat.value.firmwareRoutes.samsung.url.startsWith('https://www.samsung.com/'));
+  assert.ok(cat.value.phoneActions.includes('update'));
+  assert.equal((await post(api,'/v1/phone-firmware',{confirm:true,hazard:'none',phase:'baseline',ticket:randomUUID()})).status,403);
+  assert.equal((await post(api,'/v1/apple-firmware',{confirm:true,hazard:'none',phase:'baseline'})).status,403);
+  assert.equal((await post(api,'/v1/vendor-launch',{confirm:true,hazard:'none',vendor:'apple'})).status,403);
+ });
+});

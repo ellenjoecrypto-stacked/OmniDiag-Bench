@@ -7,6 +7,8 @@ import {homedir} from 'node:os';
 import {execFile} from 'node:child_process';
 import {scanUsb} from './usb.mjs';
 import {makePhoneAdapter,phoneActions} from './phone.mjs';
+import {makeAppleFirmwareInspector,firmwareRoutes,launchVendorFirmware} from './firmware.mjs';
+const inspectApple=makeAppleFirmwareInspector();
 import {toolkit} from '../shared/toolkit.ts';
 const phone=makePhoneAdapter();
 import {shopStages,shopSources,evaluateShopReview} from '../shared/shopStandard.ts';
@@ -26,7 +28,7 @@ const hazards={
  damaged:'Stop connector/screen testing for exposed conductors, cracked glass or damaged ports. Refer to a qualified technician.'
 };
 const developer=process.argv.includes('--developer');
-const dir=join(process.env.LOCALAPPDATA||homedir(),developer?'OmniDiagBenchDev':'OmniDiagBench');
+const dir=join(process.env.LOCALAPPDATA||(process.platform==='darwin'?join(homedir(),'Library','Application Support'):homedir()),developer?'OmniDiagBenchDev':'OmniDiagBench');
 mkdirSync(dir,{recursive:true,mode:0o700});
 const db=new DatabaseSync(join(dir,'results.sqlite'));
 db.exec(`CREATE TABLE IF NOT EXISTS results (context TEXT, guide TEXT, passed INTEGER, total INTEGER, PRIMARY KEY(context,guide));
@@ -50,13 +52,13 @@ const server=createServer(async(req,res)=>{
  if(req.headers.host!==origin.slice(7)||(req.headers.origin&&req.headers.origin!==origin))return send(403,'Local only');
  if(req.url==='/'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(html)}
  if(req.headers.authorization!=='Bearer '+token)return send(403,'Missing session token');
- if(req.url==='/v1/catalog'&&req.method==='GET')return send(200,{models,topics:repairTopicLabels,topicsByPlatform,hazards,expertTeam:expertTeam.filter(e=>e.id!=='pc'),shopStages,shopSources,toolkit,phoneActions});
+ if(req.url==='/v1/catalog'&&req.method==='GET')return send(200,{models,topics:repairTopicLabels,topicsByPlatform,hazards,expertTeam:expertTeam.filter(e=>e.id!=='pc'),shopStages,shopSources,toolkit,phoneActions,firmwareRoutes});
  const write=req.url==='/v1/retest';
  const usb=req.url==='/v1/usb';
  const resources=req.url==='/v1/resources';
  const shopReview=req.url==='/v1/shop-review';
- const phoneScan=req.url==='/v1/phone-scan',phoneRestart=req.url==='/v1/phone-restart',phoneHealth=req.url==='/v1/phone-health',phoneSettings=req.url==='/v1/phone-settings',phoneMirror=req.url==='/v1/phone-mirror';
- if(req.method!=='POST'||(!write&&!usb&&!resources&&!shopReview&&!phoneScan&&!phoneRestart&&!phoneHealth&&!phoneSettings&&!phoneMirror&&req.url!=='/v1/guides'))return send(404,'Unknown route');
+ const phoneScan=req.url==='/v1/phone-scan',phoneRestart=req.url==='/v1/phone-restart',phoneHealth=req.url==='/v1/phone-health',phoneSettings=req.url==='/v1/phone-settings',phoneMirror=req.url==='/v1/phone-mirror',phoneFirmware=req.url==='/v1/phone-firmware',appleFirmware=req.url==='/v1/apple-firmware',vendorLaunch=req.url==='/v1/vendor-launch';
+ if(req.method!=='POST'||(!write&&!usb&&!resources&&!shopReview&&!phoneScan&&!phoneRestart&&!phoneHealth&&!phoneSettings&&!phoneMirror&&!phoneFirmware&&!appleFirmware&&!vendorLaunch&&req.url!=='/v1/guides'))return send(404,'Unknown route');
  if(req.headers['content-type']!=='application/json')return send(415,'Use application/json');
  try{
  let raw='';
@@ -67,6 +69,17 @@ const server=createServer(async(req,res)=>{
   if(developer)return send(403,'Device connection disabled in developer mode');
   if(!matchesKeys(input,['confirm','hazard'])||input.confirm!==true||input.hazard!=='none')return send(400,'Confirm safe, authorized Android USB connection');
   return send(200,await phone.scan());
+ }
+ if(vendorLaunch){
+  if(developer)return send(403,'Vendor launch disabled in developer mode');
+  if(!matchesKeys(input,['confirm','hazard','vendor'])||input.confirm!==true||input.hazard!=='none'||!['apple','samsung'].includes(input.vendor))return send(400,'Confirm exact supported vendor tool launch');
+  return send(200,await launchVendorFirmware(input.vendor));
+ }
+ if(phoneFirmware||appleFirmware){
+  if(developer)return send(403,'Live firmware inspection disabled in developer mode');
+  const keys=['confirm','hazard','phase',...(phoneFirmware?['ticket']:[])];
+  if(!matchesKeys(input,keys)||input.confirm!==true||input.hazard!=='none'||!['baseline','retest'].includes(input.phase)||(phoneFirmware&&(typeof input.ticket!=='string'||!uuid.test(input.ticket))))return send(400,'Confirm safe authorized firmware inspection');
+  return send(200,phoneFirmware?await phone.firmware(input.ticket,input.phase):await inspectApple(input.phase));
  }
  if(phoneHealth||phoneSettings||phoneMirror){
   if(developer)return send(403,'Device connection disabled in developer mode');
@@ -134,4 +147,5 @@ server.listen(0,'127.0.0.1',()=>{
  console.log(url);
  if(developer)console.log('Local API token:',token);
  if(process.platform==='win32'&&!developer)execFile('explorer.exe',[url],()=>{});
+ if(process.platform==='darwin'&&!developer)execFile('/usr/bin/open',[url],()=>{});
 });

@@ -86,7 +86,28 @@ export function parseWindowsUsb(output){
  if(rows.some(row=>!row||typeof row.vid!=='string'||typeof row.pid!=='string'||!hex.test(row.vid)||!hex.test(row.pid)))throw Error('Invalid USB snapshot row');
  return sanitizeUsbRows(rows);
 }
+export function parseMacUsb(raw){
+ if(typeof raw!=='string'||Buffer.byteLength(raw,'utf8')>1048576)throw Error('Invalid Mac USB snapshot');
+ const value=JSON.parse(raw);if(!Array.isArray(value.SPUSBDataType))throw Error('Invalid Mac USB tree');
+ const rows=[];let probes=0;
+ function visit(items,depth){
+  if(depth>32)throw Error('USB tree depth exceeded');
+  for(const node of items){
+   if(++probes>512)throw Error('USB probe limit reached');
+   if(!node||typeof node!=='object')continue;
+   const vid=typeof node.vendor_id==='string'?node.vendor_id.match(/^0x([0-9a-f]{4})(?:\s|$)/i)?.[1]:null;
+   const pid=typeof node.product_id==='string'?node.product_id.match(/^0x([0-9a-f]{4})(?:\s|$)/i)?.[1]:null;
+   if(vid&&pid)rows.push({vid,pid,status:'unknown'});
+   if(Array.isArray(node._items))visit(node._items,depth+1);
+  }
+ }
+ visit(value.SPUSBDataType,0);return sanitizeUsbRows(rows);
+}
 export async function scanUsb(platform=process.platform){
+ if(platform==='darwin'){
+  const {stdout}=await exec('/usr/sbin/system_profiler',['-json','SPUSBDataType'],{timeout:12000,maxBuffer:1048576});
+  return {supported:true,host:'macos',rows:parseMacUsb(stdout)};
+ }
  if(platform==='linux')return {supported:true,host:'linux',rows:await readLinuxUsb()};
  if(platform==='win32'){
   const root=process.env.SystemRoot;

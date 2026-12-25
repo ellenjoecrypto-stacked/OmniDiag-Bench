@@ -8,6 +8,7 @@
 <section><button id="scan" type="button" disabled>Check connected USB devices</button><p id="scanStatus" role="status">Optional: for a dry and intact phone only, checks host USB enumeration. Do not connect damaged or overheated devices. Never accesses phone contents or confirms ownership, phone model, connection mode or repair success.</p><ul id="usbList"></ul></section>
 <form><label>Platform<select id="platform"></select></label><label>Device family<select id="model"></select></label><label>Symptom<select id="topic"></select></label><label id="hazardLabel" hidden>Phone safety intake<select id="hazard"></select></label></form>
 <section id="phoneActions" class="team-block" hidden><h2>Live phone repair actions</h2><p>Android: owner unlocks the phone, enables USB debugging and accepts the on-device computer prompt. Use a trusted shop workstation. No automatic access to phone contents.</p><button id="adbScan" type="button">Detect authorized Android USB phone</button> <button id="adbRestart" type="button" disabled>Restart connected Android</button> <button id="adbHealth" type="button" disabled>Read live phone health</button> <button id="adbMirror" type="button" disabled>Open read-only screen mirror</button><p id="adbStatus" role="status">Not connected.</p><ul id="healthFacts" class="facts"></ul><div id="settingsActions"></div><p><a href="https://developer.android.com/tools/releases/platform-tools" target="_blank" rel="noopener noreferrer">Install official Android Platform-Tools</a> · extract the official platform-tools folder into OmniDiagBench/tools/.</p><p><a href="https://github.com/Genymobile/scrcpy/releases/latest" target="_blank" rel="noopener noreferrer">Optional official scrcpy release</a> · extract its contents into OmniDiagBench/tools/scrcpy/ for a display-only session (two-minute limit).</p><p><a href="https://support.apple.com/guide/devices-windows/update-the-software-on-your-apple-device-mchl0e5e3d56/windows" target="_blank" rel="noopener noreferrer">iPhone: Apple Devices supported software-update route</a> (manual handoff; no native iPhone repair action yet).</p></section>
+<section id="firmwarePanel" class="team-block"><h2>Firmware service center</h2><p>Read installed model, OS, build and patch, then use the manufacturer's supported update/upgrade or software recovery. An update is never selected by USB vendor ID alone. Only the official tool can confirm the available signed version for this device.</p><button id="firmwareBaseline" type="button">Auto-detect installed firmware</button> <button id="firmwareRetest" type="button">Verify version after service</button><p id="firmwareStatus" role="status">No firmware observation yet.</p><ul id="firmwareFacts" class="facts"></ul><div id="firmwareRoute"></div><details><summary>Supported firmware tools &amp; prerequisites</summary><p>Samsung: Smart Switch for normal updates and supported emergency recovery. Proprietary SWTool is not bundled; use only a verified authorized service package. iPhone: Apple Devices on Windows or Finder on Mac. Optional libimobiledevice read-only version inspector requires an existing trusted pairing, no automatic pairing.</p><p><a href="https://github.com/libimobiledevice/libimobiledevice" target="_blank" rel="noopener noreferrer">Optional inspector upstream</a> (verified tools in tools/libimobiledevice). <a href="https://www.samsung.com/us/support/owners/app/smart-switch" target="_blank" rel="noopener noreferrer">Samsung official tool</a> · <a href="https://support.apple.com/en-us/118106" target="_blank" rel="noopener noreferrer">Apple recovery</a></p></details></section>
 <section id="phoneToolkit" class="team-block"><h2>Phone toolkit</h2><p>Native actions, owner-operated manufacturer tools and limitations are labeled separately. No unsupported feature passes as an actual repair.</p><div id="toolkitCards" class="tools-grid"></div><details><summary>Local file copy and integrity check</summary><p>Choose an owner-authorized file visible to this browser (including a file exported from a phone). Compare it with another copy or write a copy to a location the owner selects. Maximum 64 MiB per file. No uploads, names or contents saved to OmniDiag. This is not a full device backup.</p><label>Source file <input type="file" id="sourceFile"></label><br><label>Compare copy <input type="file" id="compareFile"></label><br><button id="checkCopy" type="button">Compare selected files</button> <button id="saveCopy" type="button">Save verified local copy</button><p id="copyResult" role="status">No files selected.</p></details></section>
 <section id="shopReview" class="team-block" hidden><details><summary>Independent repair shop · quality checklist</summary><p>Review before quoting, servicing and returning a phone. No customer details are stored. This checklist is advisory, not a service authorization or proof of repair.</p><div id="shopSteps" class="shop-grid"></div><button id="reviewShop" type="button">Review checklist</button> <button id="resetShop" type="button">Reset checklist</button><p id="shopResult" role="status" class="shop-hold">Not reviewed.</p><details><summary>Primary references and supplier programs</summary><ul id="shopSources"></ul></details></details></section>
 <section class="team-block"><h2>Repair expert team</h2><p>Jade routes matching manufacturer guides to specialist roles. The routing is local and rules-based, not a live model conversation.</p><div id="team" class="team"></div></section><div id="status" role="status" aria-live="polite"></div><button id="retry" hidden>Retry saving the same retest</button><section id="cards"></section><section id="resources" class="team-block" hidden><h2>Verified repair resource library</h2><p>Official model-specific sources first. Links are references, not automatic repair commands.</p><div id="resourceList" class="resource-list"></div></section>
@@ -100,6 +101,7 @@ function resetPhone(){
 }
 function setupShop(){
  resetPhone();
+ $('firmwareStatus').textContent='No current firmware observation.';$('firmwareFacts').replaceChildren();$('firmwareRoute').replaceChildren();
  const section=$('shopReview');const isPhone=mobile($('platform').value);section.hidden=!isPhone;
  $('shopSteps').replaceChildren();$('shopSources').replaceChildren();$('shopResult').textContent='Not reviewed.';
  if(!isPhone)return;
@@ -145,8 +147,8 @@ api('catalog').then(data=>{
   }
  }
  const activePhone=()=>!phoneBusy&&!busy&&!scanBusy&&!pending&&phoneTicket&&$('platform').value==='android'&&$('hazard').value==='none';
- const actionLabels={storage:'Storage settings',apps:'App settings',wifi:'Wi-Fi settings',bluetooth:'Bluetooth settings',display:'Display settings',sound:'Sound settings',battery:'Battery saver settings'};
- const scopedActions={storage:['storage','apps'],system:['apps','storage'],boot:['apps'],network:['wifi','bluetooth'],display:['display'],audio:['sound','bluetooth'],power:['battery'],battery:['battery'],cellular:[],usb:[],camera:[],firmware:[],repair:[]};
+ const actionLabels={storage:'Storage settings',apps:'App settings',wifi:'Wi-Fi settings',bluetooth:'Bluetooth settings',display:'Display settings',sound:'Sound settings',battery:'Battery saver settings',update:'Official system update settings'};
+ const scopedActions={storage:['storage','apps'],system:['apps','storage'],boot:['apps'],network:['wifi','bluetooth'],display:['display'],audio:['sound','bluetooth'],power:['battery'],battery:['battery'],cellular:[],usb:[],camera:[],firmware:['update'],repair:[]};
  async function performPhone(kind,action){
   if(!activePhone())return;
   const consent=kind==='health'?'Read only the connected phone’s model, OS, battery and storage summary?':kind==='mirror'?'Owner approves displaying their unlocked phone on this workstation? Hide sensitive content first. No recording, audio or controls. Close the window at any time.':'Open the selected settings screen on the authorized phone? The owner decides all changes.';
@@ -166,6 +168,64 @@ api('catalog').then(data=>{
   }catch(e){$('adbStatus').textContent=e.message}
   finally{phoneBusy=false;busy=false;controls();$('adbScan').disabled=$('platform').value!=='android'||$('hazard').value!=='none'}
  }
+ function showFirmware(result){
+  $('firmwareFacts').replaceChildren();$('firmwareRoute').replaceChildren();
+  if(result.status!=='observed'){
+   $('firmwareStatus').textContent=({ 'apple-inspector-missing':'Optional iPhone version inspector is not installed. Use the Apple Devices/Finder route below; it reports the installed and offered software.', 'not-paired':'Owner must establish trust in Finder/Apple Devices; no pairing was attempted.', 'no-usb-iphone':'No single connected USB iPhone was detected.'})[result.status]||'Firmware unavailable: '+result.status;
+   if($('platform').value==='ios')renderFirmwareLinks(catalog.firmwareRoutes.apple);
+   else if($('model').value==='Samsung')renderFirmwareLinks(catalog.firmwareRoutes.samsung);
+   return;
+  }
+  const f=result.facts,a=result.assessment;
+  const rows=[['Manufacturer',f.manufacturer],['Model',f.model],['Device code',f.modelCode],['OS installed',f.release],['Build',f.build],['Incremental',f.incremental],['Security patch',f.patch],['Baseband',f.baseband],['Hardware SKU',f.sku],['Samsung PDA',f.pda],['Samsung sales code',f.salesCode]];
+  for(const [name,value] of rows){if(value!==undefined)add($('firmwareFacts'),'li',name+': '+(value??'Unavailable'))}
+  $('firmwareStatus').textContent=(a.hold?'HOLD: '+a.reasons.join(' '):'Installed software observed.')+' '+a.availability;
+  if(result.comparison){
+   add($('firmwareRoute'),'p','Post-service verification: '+result.comparison.status.replaceAll('-',' '));
+   for(const c of result.comparison.changes)add($('firmwareRoute'),'p',c.field+': '+c.before+' → '+c.after);
+   add($('firmwareRoute'),'p','A version change does not establish repair success; repeat the original fault test.');
+  }
+  if(!a.hold)renderFirmwareLinks(a.route);
+  else add($('firmwareRoute'),'p','Resolve the hold before normal update or upgrade. For an unbootable phone, select a qualified official recovery route; preserve data and obtain separate consent.');
+ }
+ function renderFirmwareLinks(route){
+  if(!route)return;
+  add($('firmwareRoute'),'h3',route.name);
+  const vendor=route.name.startsWith('Samsung')?'samsung':route.name.startsWith('Apple')?'apple':null;
+  if(vendor){
+   const button=add($('firmwareRoute'),'button','Open installed '+route.name);button.type='button';
+   button.onclick=async()=>{
+    if(busy||phoneBusy||scanBusy||pending||$('hazard').value!=='none'||!confirm('Open the installed vendor utility only? No update or restore will start automatically.'))return;
+    button.disabled=true;
+    try{const result=await api('vendor-launch',{confirm:true,hazard:'none',vendor});$('firmwareStatus').textContent=result.status==='launch-requested'?'Vendor application launch requested. Confirm the app shows the device and eligible software; no firmware was installed.':'Native launch unavailable: '+result.status+'. Use the official links above.';}
+    catch(e){$('firmwareStatus').textContent=e.message}finally{button.disabled=false}
+   }
+  }
+
+  for(const [label,url] of [['Get official tool',route.url],['Check / install supported update',route.update],['Official recovery / reinstall',route.recovery]]){
+   if(url){const p=add($('firmwareRoute'),'p','');const a=add(p,'a',label+' ↗');a.href=url;a.target='_blank';a.rel='noopener noreferrer'}
+  }
+  add($('firmwareRoute'),'p','Confirm backup, exact model, power and compatibility in the vendor app. A restore/reinstall may erase data; approve separately. OmniDiag does not flash or claim the latest version from an offline guess.').className='warning';
+ }
+ async function firmwareInspect(phase){
+  if(busy||phoneBusy||scanBusy||pending)return;
+  const p=$('platform').value;
+  if($('hazard').value!=='none'){ $('firmwareStatus').textContent='Clear safe exterior intake first.';return }
+  if(!confirm('Read only installed firmware details from the one connected authorized phone? No update is started.'))return;
+  phoneTicket=null;phoneBusy=true;busy=true;controls();$('adbHealth').disabled=true;$('adbMirror').disabled=true;$('adbRestart').disabled=true;$('settingsActions').replaceChildren();
+  $('firmwareBaseline').disabled=true;$('firmwareRetest').disabled=true;$('firmwareStatus').textContent='Reading connected phone firmware…';
+  try{
+   if(p==='ios')showFirmware(await api('apple-firmware',{confirm:true,hazard:'none',phase}));
+   else{
+    const scan=await api('phone-scan',{confirm:true,hazard:'none'});
+    if(scan.status!=='connected')showFirmware(scan);
+    else showFirmware(await api('phone-firmware',{confirm:true,hazard:'none',phase,ticket:scan.ticket}));
+   }
+  }catch(e){$('firmwareStatus').textContent=e.message}
+  finally{busy=false;phoneBusy=false;controls();$('firmwareBaseline').disabled=false;$('firmwareRetest').disabled=false}
+ }
+ $('firmwareBaseline').onclick=()=>firmwareInspect('baseline');
+ $('firmwareRetest').onclick=()=>firmwareInspect('retest');
  $('adbHealth').onclick=()=>performPhone('health');
  $('adbMirror').onclick=()=>performPhone('mirror');
  function updateActionButtons(){

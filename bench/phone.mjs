@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {access} from 'node:fs/promises';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
+import {readAndroidFirmware,recommendFirmware,compareFirmware} from './firmware.mjs';
 const exec=promisify(execFile);
 const defaultAdb=fileURLToPath(new URL('../tools/platform-tools/'+(process.platform==='win32'?'adb.exe':'adb'),import.meta.url));
 const env={...process.env};
@@ -38,7 +39,8 @@ const settingsActions=Object.freeze({
  bluetooth:'android.settings.BLUETOOTH_SETTINGS',
  display:'android.settings.DISPLAY_SETTINGS',
  sound:'android.settings.SOUND_SETTINGS',
- battery:'android.settings.BATTERY_SAVER_SETTINGS'
+ battery:'android.settings.BATTERY_SAVER_SETTINGS',
+ update:'android.settings.SYSTEM_UPDATE_SETTINGS'
 });
 export const phoneActions=Object.freeze(Object.keys(settingsActions));
 const allowedInt=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max?v:null;
@@ -101,7 +103,7 @@ async function launchMirror(serial){
  });
 }
 export function makePhoneAdapter(command=run,now=Date.now,mirrorLauncher=launchMirror){
- let binding=null;
+ let binding=null,firmwareBaseline=null;
  let busy=false;
  async function detect(){
   const rows=parseAdbRows(await command(['devices','-l']));
@@ -137,6 +139,22 @@ export function makePhoneAdapter(command=run,now=Date.now,mirrorLauncher=launchM
     if(current.status!=='connected'||current.serial!==approved.serial||current.transport!==approved.transport)return {status:'device-changed'};
     return await mirrorLauncher(current.serial);
    }catch{return {status:'mirror-unavailable'}}
+  })},
+  async firmware(ticket,phase){return exclusive(async()=>{
+   const approved=binding;binding=null;
+   if(!['baseline','retest'].includes(phase)||!approved||approved.ticket!==ticket||now()>approved.expires)return {status:'rescan-required'};
+   try{
+    const current=await detect();
+    if(current.status!=='connected'||current.serial!==approved.serial||current.transport!==approved.transport)return {status:'device-changed'};
+    const health=await readHealth(command,approved.transport);
+    const facts=await readAndroidFirmware(command,approved.transport,health);
+    const last=await detect();
+    if(last.status!=='connected'||last.serial!==approved.serial||last.transport!==approved.transport)return {status:'device-changed'};
+    let comparison=null;
+    if(phase==='baseline')firmwareBaseline={serial:approved.serial,facts};
+    else comparison=firmwareBaseline?.serial===approved.serial?compareFirmware(firmwareBaseline.facts,facts):{status:'baseline-missing-or-device-changed',changes:[]};
+    return {status:'observed',facts,assessment:recommendFirmware('android',facts),comparison};
+   }catch{return {status:'firmware-unavailable'}}
   })},
   async health(ticket){return exclusive(async()=>{
    const approved=binding;binding=null;

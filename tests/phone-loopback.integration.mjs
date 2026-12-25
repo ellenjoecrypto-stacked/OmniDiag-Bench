@@ -20,7 +20,7 @@ else if(a[0]==='devices')reply='List of devices attached\\nfixture device usb:1-
 else if(a[0]==='-d'&&a[1]==='get-serialno')reply='fixture';
 else if(a[0]==='-t'&&a[1]==='7'){
  if(a[2]==='get-state')reply='device';
- else if(a[2]==='shell'&&a[3]==='getprop')reply=({'ro.product.manufacturer':'Fixture','ro.product.model':'Test Phone','ro.build.version.release':'16','ro.build.version.security_patch':'2026-12-01','sys.boot_completed':'1'})[a[4]];
+ else if(a[2]==='shell'&&a[3]==='getprop')reply=({'ro.product.manufacturer':'Fixture','ro.product.model':'Test Phone','ro.build.version.release':'16','ro.build.version.security_patch':'2026-12-01','sys.boot_completed':'1','ro.build.display.id':'TEST24','ro.build.version.incremental':'1','ro.product.device':'testdevice','ro.boot.hardware.sku':'TEST','gsm.version.baseband':'TEST1'})[a[4]];
  else if(a[2]==='shell'&&a[3]==='dumpsys'&&a[4]==='battery')reply='level: 81\\nscale: 100\\nstatus: 2\\nhealth: 2\\ntemperature: 300';
  else if(a[2]==='shell'&&a[3]==='df')reply='/dev/block/dm-9 5000000 2000000 3000000 40% /data';
  else if(a[2]==='shell'&&a[3]==='am')reply='Starting: Intent\\nStatus: ok';
@@ -50,6 +50,11 @@ console.log(reply);
  assert.equal((await api('phone-settings',{...request,ticket:scan.body.ticket,action:'storage'})).body.status,'settings-requested');
  scan=await api('phone-scan',request);
  assert.equal((await api('phone-mirror',{...request,ticket:scan.body.ticket})).body.status,'mirror-tools-missing');
+ scan=await api('phone-scan',request);
+ const before=await api('phone-firmware',{...request,ticket:scan.body.ticket,phase:'baseline'});assert.equal(before.body.status,'observed');assert.equal(before.body.facts.build,'TEST24');assert.equal(before.body.assessment.availableVersion,null);
+ scan=await api('phone-scan',request);
+ const after=await api('phone-firmware',{...request,ticket:scan.body.ticket,phase:'retest'});assert.equal(after.body.comparison.status,'no-version-change-observed');
+ assert.equal((await api('apple-firmware',{...request,phase:'baseline'})).body.status,'apple-inspector-missing');
  assert.equal((await api('phone-scan',{...request,hazard:'heat'})).status,400);
  console.log('Loopback USB adapter integration: metrics, one-use ticket, settings allowlist and hazard rejection passed with synthetic ADB.');
 }finally{
