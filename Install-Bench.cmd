@@ -38,6 +38,7 @@ copy /y "shared\vendorExpansion.ts" "%APP%\shared\" || goto failed
 copy /y "shared\iosExpert.ts" "%APP%\shared\" || goto failed
 copy /y "shared\androidExpert.ts" "%APP%\shared\" || goto failed
 copy /y "shared\shopStandard.ts" "%APP%\shared\" || goto failed
+copy /y "shared\toolkit.ts" "%APP%\shared\" || goto failed
 copy /y "Start-Bench.cmd" "%APP%\" || goto failed
 copy /y "Setup-Android.cmd" "%APP%\" || goto failed
 if not exist "%APP%\tools" mkdir "%APP%\tools"

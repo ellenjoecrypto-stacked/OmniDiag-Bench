@@ -209,3 +209,16 @@ test('new shop-review endpoint never writes learning and developer mode blocks l
   assert.ok((await post(api,'/v1/guides',intake)).value.every(g=>g.total===0));
  });
 });
+
+test('phone toolkit catalog provides capability labels and developer mode blocks new native actions',async()=>{
+ await withBench(async api=>{
+  const cat=await api('/v1/catalog');
+  assert.equal(cat.value.toolkit.length,12);
+  assert.ok(cat.value.phoneActions.includes('wifi'));
+  const request={confirm:true,hazard:'none',ticket:randomUUID()};
+  assert.equal((await post(api,'/v1/phone-health',request)).status,403);
+  assert.equal((await post(api,'/v1/phone-mirror',request)).status,403);
+  assert.equal((await post(api,'/v1/phone-settings',{...request,action:'wifi'})).status,403);
+  assert.equal((await post(api,'/v1/phone-settings',{...request,action:'wifi'},{Authorization:'Bearer invalid'})).status,403);
+ });
+});

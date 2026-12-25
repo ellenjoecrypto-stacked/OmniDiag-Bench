@@ -6,7 +6,8 @@ import {join} from 'node:path';
 import {homedir} from 'node:os';
 import {execFile} from 'node:child_process';
 import {scanUsb} from './usb.mjs';
-import {makePhoneAdapter} from './phone.mjs';
+import {makePhoneAdapter,phoneActions} from './phone.mjs';
+import {toolkit} from '../shared/toolkit.ts';
 const phone=makePhoneAdapter();
 import {shopStages,shopSources,evaluateShopReview} from '../shared/shopStandard.ts';
 import {selectRepairResources} from '../shared/repairResources.ts';
@@ -49,13 +50,13 @@ const server=createServer(async(req,res)=>{
  if(req.headers.host!==origin.slice(7)||(req.headers.origin&&req.headers.origin!==origin))return send(403,'Local only');
  if(req.url==='/'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(html)}
  if(req.headers.authorization!=='Bearer '+token)return send(403,'Missing session token');
- if(req.url==='/v1/catalog'&&req.method==='GET')return send(200,{models,topics:repairTopicLabels,topicsByPlatform,hazards,expertTeam:expertTeam.filter(e=>e.id!=='pc'),shopStages,shopSources});
+ if(req.url==='/v1/catalog'&&req.method==='GET')return send(200,{models,topics:repairTopicLabels,topicsByPlatform,hazards,expertTeam:expertTeam.filter(e=>e.id!=='pc'),shopStages,shopSources,toolkit,phoneActions});
  const write=req.url==='/v1/retest';
  const usb=req.url==='/v1/usb';
  const resources=req.url==='/v1/resources';
  const shopReview=req.url==='/v1/shop-review';
- const phoneScan=req.url==='/v1/phone-scan',phoneRestart=req.url==='/v1/phone-restart';
- if(req.method!=='POST'||(!write&&!usb&&!resources&&!shopReview&&!phoneScan&&!phoneRestart&&req.url!=='/v1/guides'))return send(404,'Unknown route');
+ const phoneScan=req.url==='/v1/phone-scan',phoneRestart=req.url==='/v1/phone-restart',phoneHealth=req.url==='/v1/phone-health',phoneSettings=req.url==='/v1/phone-settings',phoneMirror=req.url==='/v1/phone-mirror';
+ if(req.method!=='POST'||(!write&&!usb&&!resources&&!shopReview&&!phoneScan&&!phoneRestart&&!phoneHealth&&!phoneSettings&&!phoneMirror&&req.url!=='/v1/guides'))return send(404,'Unknown route');
  if(req.headers['content-type']!=='application/json')return send(415,'Use application/json');
  try{
  let raw='';
@@ -66,6 +67,12 @@ const server=createServer(async(req,res)=>{
   if(developer)return send(403,'Device connection disabled in developer mode');
   if(!matchesKeys(input,['confirm','hazard'])||input.confirm!==true||input.hazard!=='none')return send(400,'Confirm safe, authorized Android USB connection');
   return send(200,await phone.scan());
+ }
+ if(phoneHealth||phoneSettings||phoneMirror){
+  if(developer)return send(403,'Device connection disabled in developer mode');
+  const keys=['confirm','hazard','ticket',...(phoneSettings?['action']:[])];
+  if(!matchesKeys(input,keys)||input.confirm!==true||input.hazard!=='none'||typeof input.ticket!=='string'||!uuid.test(input.ticket)||(phoneSettings&&!phoneActions.includes(input.action)))return send(400,'Confirm the exact authorized USB action');
+  return send(200,phoneHealth?await phone.health(input.ticket):phoneMirror?await phone.mirror(input.ticket):await phone.settings(input.ticket,input.action));
  }
  if(phoneRestart){
   if(developer)return send(403,'Device repair disabled in developer mode');

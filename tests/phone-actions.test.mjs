@@ -42,3 +42,89 @@ test('phone-only UI and Windows copy include live module; no synthetic phone inv
  const js=page.match(/<script nonce="TOKEN_HERE">([\s\S]*?)<\/script>/)[1];
  new (await import('node:vm')).Script(js);
 });
+
+test('live health parsers expose only bounded aggregate values, not serials or raw dumps',async()=>{
+ const {parseBattery,parseStorage,readHealth}=await import('../bench/phone.mjs');
+ const sample='Current Battery Service state:\n  level: 43\n  scale: 100\n  status: 2\n  health: 2\n  temperature: 305\n  serial: PRIVATE\n';
+ assert.deepEqual(parseBattery(sample),{percent:43,charging:'charging',health:'reported-good',temperatureC:30.5});
+ assert.equal(parseBattery(sample+'  level: 44\n'),null);
+ assert.equal(parseBattery('level: 9999\nscale: 100').percent,null);
+ assert.deepEqual(parseStorage('Filesystem 1K-blocks Used Available Use% Mounted on\n/dev/block/dm-8 2000000 1200000 800000 60% /data\n'),{totalKiB:2000000,availableKiB:800000,usedPercent:60});
+ assert.equal(parseStorage('/dev/whatever 5 6 0 120% /data'),null);
+ const calls=[];
+ const result=await readHealth(async args=>{calls.push(args);const name=args.at(-1);
+ if(name==='ro.product.manufacturer')return 'Example';
+ if(name==='ro.product.model')return 'Example Phone';
+ if(name==='ro.build.version.release')return '16';
+ if(name==='ro.build.version.security_patch')return '2026-12-01';
+ if(name==='sys.boot_completed')return '0';
+ if(name==='battery')return sample.replace('health: 2','health: 3');
+ if(name==='/data')return '/dev/block/dm-8 2000000 1200000 800000 60% /data';throw Error('unexpected');
+ },'123');
+ assert.deepEqual(result.flags,['battery-health-warning','low-storage','boot-incomplete']);
+ assert.doesNotMatch(JSON.stringify(result),/PRIVATE|dm-8|serial|123/);
+ assert.equal(calls.length,7);
+ assert.ok(calls.every(c=>c[0]==='-t'&&c[1]==='123'&&c[2]==='shell'));
+});
+test('settings action is allowlisted, bound to USB transport and cannot inject a shell command',async()=>{
+ let state='device';const calls=[];
+ const adapter=makePhoneAdapter(async args=>{
+  calls.push(args);
+  if(args[0]==='version')return 'Android Debug Bridge version 1.0.41\n';
+  if(args[0]==='devices')return 'List of devices attached\nfixture '+state+' usb:1-2 transport_id:123\n';
+  if(args[0]==='-d')return 'fixture';
+  if(args[2]==='get-state')return state;
+  if(args[2]==='shell')return 'Starting: Intent\nStatus: ok\n';
+  throw Error('unexpected');
+ });
+ let s=await adapter.scan();assert.equal((await adapter.settings(s.ticket,'wifi; reboot')).status,'unsupported-action');
+ assert.equal(calls.filter(c=>c[2]==='shell').length,0);
+ s=await adapter.scan();assert.equal((await adapter.settings(s.ticket,'wifi')).status,'settings-requested');
+ assert.deepEqual(calls.at(-1),['-t','123','shell','am','start','-W','-a','android.settings.WIFI_SETTINGS']);
+ assert.equal((await adapter.settings(s.ticket,'wifi')).status,'rescan-required');
+ s=await adapter.scan();state='unauthorized';assert.equal((await adapter.settings(s.ticket,'storage')).status,'device-changed');
+ assert.equal(calls.filter(c=>c[2]==='shell').length,1);
+});
+test('toolkit labels all feature pathways honestly and never represents unsupported access or erase as native',async()=>{
+ const {toolkit}=await import('../shared/toolkit.ts');
+ assert.equal(toolkit.length,12);
+ assert.equal(new Set(toolkit.map(x=>x.id)).size,toolkit.length);
+ assert.ok(toolkit.filter(x=>['access','passwords','erase','recovery','location'].includes(x.id)).every(x=>!x.mode.startsWith('Native')));
+ for(const entry of toolkit){if(entry.url)assert.equal(new URL(entry.url).protocol,'https:');if(entry.iosUrl)assert.equal(new URL(entry.iosUrl).protocol,'https:');}
+ const page=await readFile('bench/index.html','utf8');
+ assert.match(page,/crypto\.subtle\.digest\('SHA-256'/);
+ assert.match(page,/showSaveFilePicker/);
+ assert.match(page,/No uploads, names or contents saved/);
+ assert.match(page,/selected files contain identical bytes/);
+});
+test('actual file-tool script compares data and verifies saved copy with mocked file picker',async()=>{
+ const vm=await import('node:vm'),{webcrypto}=await import('node:crypto');
+ const page=await readFile('bench/index.html','utf8');
+ const script=page.slice(page.indexOf(' const fileLimit='),page.indexOf(" $('adbScan').onclick=",page.indexOf(' const fileLimit=')));
+ const nodes=Object.fromEntries(['checkCopy','saveCopy','sourceFile','compareFile','copyResult'].map(k=>[k,{disabled:false,files:[],textContent:''}]));
+ const original=new File(['alpha'],'sample.bin'),other=new File(['bravo'],'sample.bin');
+ nodes.sourceFile.files=[original];nodes.compareFile.files=[original];
+ let stored;
+ const sandbox={$:id=>nodes[id],crypto:webcrypto,confirm:()=>true,window:{showSaveFilePicker:async()=>({createWritable:async()=>({write:async f=>{stored=f},close:async()=>{},abort:async()=>{}}),getFile:async()=>stored})}};
+ vm.runInNewContext(script,sandbox);
+ await nodes.checkCopy.onclick();assert.match(nodes.copyResult.textContent,/SHA-256 matches/);
+ nodes.compareFile.files=[other];await nodes.checkCopy.onclick();assert.match(nodes.copyResult.textContent,/Files differ/);
+ await nodes.saveCopy.onclick();assert.match(nodes.copyResult.textContent,/SHA-256 verified/);
+ assert.equal(await stored.text(),'alpha');
+ nodes.sourceFile.files=[];await nodes.saveCopy.onclick();assert.match(nodes.copyResult.textContent,/Unable to verify/);
+});
+test('mirror launch is authoritatively bound to one USB ticket and no remote control features',async()=>{
+ let serial='fixture';const launched=[];
+ const adapter=makePhoneAdapter(async args=>{
+  if(args[0]==='version')return 'Android Debug Bridge version 1.0.41';
+  if(args[0]==='devices')return 'List of devices attached\n'+serial+' device usb:1-2 transport_id:7';
+  if(args[0]==='-d')return serial;
+  if(args[2]==='get-state')return 'device';
+  throw Error('unexpected');
+ },Date.now,async serial=>{launched.push(serial);return {status:'mirror-launch-requested'}});
+ let s=await adapter.scan();assert.equal((await adapter.mirror(s.ticket)).status,'mirror-launch-requested');assert.deepEqual(launched,['fixture']);
+ assert.equal((await adapter.mirror(s.ticket)).status,'rescan-required');
+ s=await adapter.scan();serial='swapped';assert.equal((await adapter.mirror(s.ticket)).status,'device-changed');assert.equal(launched.length,1);
+ const code=await readFile('bench/phone.mjs','utf8');
+ assert.match(code,/\['--serial',serial,'--no-control','--no-audio','--no-clipboard-autosync'\]/);
+});
