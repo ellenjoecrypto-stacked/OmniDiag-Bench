@@ -52,6 +52,6 @@ test('Windows launcher separates copy from readiness and preserves Node failure 
  const start=await readFile('Start-Bench.cmd','utf8');
  assert.match(install,/Program files copied/);assert.doesNotMatch(install,/echo Installed in/);
  assert.match(install,/call "%APP%\\Start-Bench.cmd"\r?\nexit \/b %ERRORLEVEL%/);
- assert.match(start,/server\.mjs"\r?\nset "BENCH_EXIT=%ERRORLEVEL%"/);
+ assert.match(start,/server\.mjs" %\*\r?\nset "BENCH_EXIT=%ERRORLEVEL%"/);
  assert.match(start,/exit \/b %BENCH_EXIT%/);
 });

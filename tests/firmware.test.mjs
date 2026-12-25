@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {recommendFirmware,compareFirmware,readAndroidFirmware,makeAppleFirmwareInspector} from '../bench/firmware.mjs';
+import {recommendFirmware,compareFirmware,readAndroidFirmware,makeAppleFirmwareInspector,firmwareRoutesForHost} from '../bench/firmware.mjs';
 test('vendor selection is based on observed manufacturer and exact current version, not family selection',()=>{
- const f={manufacturer:'Samsung',model:'SM-S928U',release:'16',build:'S928UXXU',flags:[]};
+ const f={manufacturer:'Samsung',model:'SM-S928U',release:'16',build:'S928UXXU',flags:[],bootCompleted:true,battery:{percent:65,health:'reported-good'},storage:{availableKiB:4194304}};
  const a=recommendFirmware('android',f);assert.equal(a.vendor,'samsung');assert.equal(a.availableVersion,null);assert.equal(a.hold,false);
  assert.equal(recommendFirmware('android',{...f,flags:['low-storage']}).hold,true);
  assert.equal(recommendFirmware('android',{...f,flags:['battery-health-warning']}).hold,true);
@@ -41,6 +41,32 @@ test('native vendor launch opens only supported official utility, never performs
  const calls=[];const runner=async(...args)=>{calls.push(args);return {stdout:''}};
  assert.equal((await launchVendorFirmware('apple','darwin',runner)).status,'launch-requested');
  assert.deepEqual(calls[0].slice(0,2),['/usr/bin/open',['-a','/System/Library/CoreServices/Finder.app']]);
- assert.equal((await launchVendorFirmware('untrusted','darwin',runner)).status,'unsupported');assert.equal(calls.length,1);
+ assert.equal((await launchVendorFirmware('untrusted','darwin',runner)).status,'unsupported');assert.equal((await launchVendorFirmware('samsung','darwin',runner)).status,'manual-handoff');assert.equal(calls.length,1);
  assert.match(windowsVendorLaunch.samsung,/Get-AuthenticodeSignature/);assert.match(windowsVendorLaunch.apple,/AppleInc/);
+});
+
+test('unknown Android firmware prerequisites are not interpreted as safe',()=>{
+ const valid={manufacturer:'Samsung',model:'SM-S928U',release:'16',build:'S928UXXU',flags:[],bootCompleted:true,battery:{percent:65,health:'reported-good'},storage:{availableKiB:4194304}};
+ const checks=[{battery:null},{battery:{percent:65,health:'unknown'}},{battery:{percent:null,health:'reported-good'}},{storage:null},{storage:{availableKiB:null}},{bootCompleted:null}];
+ for(const missing of checks){
+  const result=recommendFirmware('android',{...valid,...missing});
+  assert.equal(result.hold,true);
+  assert.equal(result.installedKnown,true);
+  assert.equal(result.availableVersion,null);
+ }
+ assert.equal(recommendFirmware('ios',{manufacturer:'Apple',model:'iPhone18,2',release:'27.1',build:'24A111'}).hold,false);
+});
+test('firmware routes match the actual host, with Samsung Mac as a manual handoff',()=>{
+ const mac=firmwareRoutesForHost('darwin'),win=firmwareRoutesForHost('win32'),linux=firmwareRoutesForHost('linux');
+ assert.match(mac.apple.name,/Finder/);
+ assert.equal(mac.apple.update,'https://support.apple.com/en-us/109046');
+ assert.equal(mac.apple.url,mac.apple.update);
+ assert.equal(mac.apple.launchVendor,'apple');
+ assert.equal(mac.samsung.launchVendor,null);
+ assert.match(mac.samsung.handoff,/open it manually/);
+ assert.equal(win.samsung.launchVendor,'samsung');
+ assert.equal(win.apple.launchVendor,'apple');
+ assert.match(win.apple.url,/apps.microsoft.com/);
+ assert.equal(linux.apple.launchVendor,null);
+ assert.equal(recommendFirmware('ios',{manufacturer:'Apple',model:'iPhone18,2',release:'27.1',build:'24A111'},'darwin').route.update,mac.apple.update);
 });

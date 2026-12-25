@@ -1,7 +1,9 @@
 import {createServer} from 'node:http';
 import {DatabaseSync} from 'node:sqlite';
 import {randomBytes} from 'node:crypto';
-import {readFileSync,mkdirSync} from 'node:fs';
+import {readFileSync,mkdirSync,constants} from 'node:fs';
+import {access,stat} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 import {homedir} from 'node:os';
 import {execFile} from 'node:child_process';
@@ -40,8 +42,32 @@ const addReceipt=db.prepare('INSERT INTO retest_receipts VALUES (?,?,?,?)');
 let scanning=false;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const token=randomBytes(32).toString('hex');
-const html=readFileSync(new URL('index.html',import.meta.url),'utf8').replace('TOKEN_HERE',token).replace('BENCH_MODE_HERE',developer?'DEVELOPER / isolated test results':'SHOP / local results');
+const browserStatusLogic=readFileSync(new URL('device-status.mjs',import.meta.url),'utf8').replace(/^export (?=const |function )/gm,'');
+const html=readFileSync(new URL('index.html',import.meta.url),'utf8').replace('/* DEVICE_STATUS_MODULE */',()=>browserStatusLogic).replace('TOKEN_HERE',token).replace('BENCH_MODE_HERE',developer?'DEVELOPER / isolated test results':'SHOP / local results');
 const matchesKeys=(value,keys)=>Object.keys(value).length===keys.length&&keys.every(k=>Object.hasOwn(value,k));
+// Installation preflight only: no remote access, USB connection, shell or firmware
+// action is started. A present executable is not evidence that it can service a phone.
+async function readiness(){
+ const suffix=process.platform==='win32'?'.exe':'';
+ const local=(folder,name)=>fileURLToPath(new URL('../tools/'+folder+'/'+name+suffix,import.meta.url));
+ const exists=async path=>{try{await access(path,process.platform==='win32'?constants.F_OK:constants.X_OK);return (await stat(path)).isFile()}catch{return false}};
+ const adbCandidates=[local('platform-tools','adb')];
+ if(process.platform==='win32'&&process.env.LOCALAPPDATA)adbCandidates.push(join(process.env.LOCALAPPDATA,'Microsoft','WinGet','Links','adb.exe'));
+ const adb=(await Promise.all(adbCandidates.map(exists))).some(Boolean);
+ const mirror=await exists(local('scrcpy','scrcpy'));
+ const apple=(await Promise.all(['idevice_id','idevicepair','ideviceinfo'].map(name=>exists(local('libimobiledevice',name))))).every(Boolean);
+ let hostUsb=false;
+ if(process.platform==='darwin')hostUsb=await exists('/usr/sbin/system_profiler');
+ else if(process.platform==='win32'&&process.env.SystemRoot)hostUsb=await exists(join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe'));
+ else if(process.platform==='linux'){try{hostUsb=(await stat('/sys/bus/usb/devices')).isDirectory()}catch{}}
+ return {host:process.platform,arch:process.arch,node:process.version,mode:developer?'developer':'shop',deviceActionsEnabled:!developer,
+  components:[
+   {id:'host-usb',title:'USB host enumeration',present:hostUsb},
+   {id:'adb',title:'Android Platform-Tools',present:adb},
+   {id:'mirror',title:'Optional read-only screen mirroring',present:mirror},
+   {id:'ios',title:'Optional iPhone version inspector',present:apple}
+  ],notice:'Presence only. Actual executable version, authorized phone connection and successful repair require independent checks.'};
+}
 const server=createServer(async(req,res)=>{
  const origin='http://127.0.0.1:'+server.address().port;
  res.setHeader('Cache-Control','no-store');
@@ -52,7 +78,8 @@ const server=createServer(async(req,res)=>{
  if(req.headers.host!==origin.slice(7)||(req.headers.origin&&req.headers.origin!==origin))return send(403,'Local only');
  if(req.url==='/'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(html)}
  if(req.headers.authorization!=='Bearer '+token)return send(403,'Missing session token');
- if(req.url==='/v1/catalog'&&req.method==='GET')return send(200,{models,topics:repairTopicLabels,topicsByPlatform,hazards,expertTeam:expertTeam.filter(e=>e.id!=='pc'),shopStages,shopSources,toolkit,phoneActions,firmwareRoutes});
+ if(req.url==='/v1/readiness'&&req.method==='GET')return send(200,await readiness());
+ if(req.url==='/v1/catalog'&&req.method==='GET')return send(200,{host:process.platform,models,topics:repairTopicLabels,topicsByPlatform,hazards,expertTeam:expertTeam.filter(e=>e.id!=='pc'),shopStages,shopSources,toolkit,phoneActions,firmwareRoutes});
  const write=req.url==='/v1/retest';
  const usb=req.url==='/v1/usb';
  const resources=req.url==='/v1/resources';

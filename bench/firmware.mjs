@@ -4,14 +4,34 @@ import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {fileURLToPath} from 'node:url';
 const exec=promisify(execFile);
-export const firmwareRoutes=Object.freeze({
+const baseFirmwareRoutes=Object.freeze({
  samsung:{name:'Samsung Smart Switch',url:'https://www.samsung.com/us/support/owners/app/smart-switch',update:'https://www.samsung.com/us/support/answer/ANS10002027/',recovery:'https://update.kies.samsung.com/SmartSwitchPC_recovery_guide/firmware/emergencyrecovery/'},
  apple:{name:'Apple Devices (Windows) / Finder (Mac)',url:'https://apps.microsoft.com/detail/9np83lwlpz9k',update:'https://support.apple.com/guide/devices-windows/update-the-software-on-your-apple-device-mchl0e5e3d56/windows',recovery:'https://support.apple.com/en-us/118106'},
  pixel:{name:'Google Pixel Update and Software Repair',url:'https://pixelrepair.withgoogle.com/',update:'https://support.google.com/pixelphone/answer/14257407',recovery:'https://support.google.com/pixelphone/answer/4596836'},
  other:{name:'Manufacturer software update and recovery',url:'https://support.google.com/android/answer/7680439',update:'https://support.google.com/android/answer/7680439',recovery:null}
 });
+export function firmwareRoutesForHost(host=process.platform){
+ const apple=baseFirmwareRoutes.apple,samsung=baseFirmwareRoutes.samsung;
+ const mac=host==='darwin',windows=host==='win32';
+ return Object.freeze({
+  ...baseFirmwareRoutes,
+  apple:Object.freeze({...apple,
+   name:mac?'Apple Finder (Mac)':windows?'Apple Devices (Windows)':'Apple official update / recovery (supported computer required)',
+   url:mac?'https://support.apple.com/en-us/109046':windows?apple.url:'https://support.apple.com/en-us/118106',
+   update:mac?'https://support.apple.com/en-us/109046':windows?apple.update:'https://support.apple.com/en-us/118106',
+   launchVendor:mac||windows?'apple':null,
+   handoff:mac?'Finder is built into macOS. Select the trusted iPhone in its sidebar; no download is needed.':windows?'Install Apple Devices from Microsoft Store if missing.':'Use a supported Mac or Windows computer for Apple firmware service.'
+  }),
+  samsung:Object.freeze({...samsung,
+   name:mac?'Samsung Smart Switch (Mac; manual handoff)':samsung.name,
+   launchVendor:windows?'samsung':null,
+   handoff:mac?'Install Smart Switch for Mac from Samsung if needed, then open it manually. OmniDiag does not launch or verify the Mac utility.':windows?'Use the installed, verified Samsung utility.':'Use Smart Switch on a supported Windows or Mac computer.'
+  })
+ });
+}
+export const firmwareRoutes=firmwareRoutesForHost();
 const versionText=v=>typeof v==='string'&&/^[A-Za-z0-9 ._+,/-]{1,96}$/.test(v.trim())?v.trim():null;
-export function recommendFirmware(platform,facts){
+export function recommendFirmware(platform,facts,host=process.platform){
  const manufacturer=String(facts.manufacturer||'').toLowerCase();
  const vendor=platform==='ios'?'apple':manufacturer==='samsung'?'samsung':manufacturer==='google'&&/^pixel\b/i.test(facts.model||'')?'pixel':'other';
  const reasons=[];
@@ -19,7 +39,12 @@ export function recommendFirmware(platform,facts){
  if(facts.flags?.includes('battery-health-warning'))reasons.push('Battery health warning: stop ordinary servicing.');
  if(facts.flags?.includes('low-storage'))reasons.push('Low available storage: resolve safely before updating.');
  if(facts.bootCompleted===false)reasons.push('Boot indicator incomplete: investigate vendor recovery; no automatic flash.');
- return {vendor,route:firmwareRoutes[vendor],installedKnown:!!(facts.model&&facts.release&&facts.build),hold:reasons.length>0,reasons,
+ if(platform==='android'){
+  if(!facts.battery||!Number.isFinite(facts.battery.percent)||facts.battery.percent<0||facts.battery.percent>100||!['reported-good','overheat','dead','over-voltage','failure','cold'].includes(facts.battery.health))reasons.push('Battery charge or health unavailable: confirm in vendor preflight before updating.');
+  if(!facts.storage||!Number.isSafeInteger(facts.storage.availableKiB)||facts.storage.availableKiB<0)reasons.push('Free storage unavailable: confirm in vendor preflight before updating.');
+  if(facts.bootCompleted!==true&&facts.bootCompleted!==false)reasons.push('Boot indicator unavailable: confirm normal boot or vendor recovery eligibility.');
+ }
+ return {vendor,route:firmwareRoutesForHost(host)[vendor],installedKnown:!!(facts.model&&facts.release&&facts.build),hold:reasons.length>0,reasons,
   availableVersion:null,availability:'Vendor must confirm eligibility, exact region/carrier/model, signature and available release. Local version alone does not prove an update exists.'};
 }
 export async function readAndroidFirmware(command,transport,health){

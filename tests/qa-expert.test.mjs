@@ -232,3 +232,32 @@ test('developer mode denies new firmware paths, catalog includes correct officia
   assert.equal((await post(api,'/v1/vendor-launch',{confirm:true,hazard:'none',vendor:'apple'})).status,403);
  });
 });
+
+test('readiness reports component presence without returning paths or identifiers, local authenticated only',async()=>{
+ await withBench(async api=>{
+  const r=await api('/v1/readiness');assert.equal(r.status,200);
+  assert.equal(r.value.mode,'developer');assert.equal(r.value.deviceActionsEnabled,false);
+  assert.deepEqual(r.value.components.map(x=>x.id),['host-usb','adb','mirror','ios']);
+  for(const item of r.value.components)assert.equal(typeof item.present,'boolean');
+  assert.doesNotMatch(JSON.stringify(r.value),/LOCALAPPDATA|serial|results.sqlite|\/home\//i);
+  assert.equal((await api('/v1/readiness',{headers:{Authorization:'Bearer invalid'}})).status,403);
+ });
+});
+
+test('served UI embeds device-status logic and keeps IMEI validation local',async()=>{
+ await withBench(async api=>{
+  const r=await api('/');
+  assert.equal(r.status,200);
+  const script=String(r.value).match(/<script nonce="[a-f0-9]{64}">([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(script);
+  new vm.Script(script);
+  assert.match(script,/function validateImei\(input\)/);
+  assert.match(script,/imeiValid=validateImei\(input.value\);input.value=''/);
+  const local=script.slice(script.indexOf(' let imeiValid=false;'),script.indexOf(' async function refreshReadiness()'));
+  assert.doesNotMatch(local,/fetch\(|api\(|localStorage|sessionStorage|console\./);
+  assert.match(local,/assessDeviceStatus\(input\)/);
+  assert.match(script,/GSMA Device Check \(commercial\)/);
+  assert.match(script,/Noncommercial consumer use only/);
+  assert.equal((await post(api,'/v1/imei',{imei:'490154203237518'})).status,404);
+ });
+});
