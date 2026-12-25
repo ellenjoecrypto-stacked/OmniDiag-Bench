@@ -1,0 +1,41 @@
+name: OmniDiag cross-platform checks
+on:
+  push:
+    branches: [main, 'feat/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: bench-ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Source tests (synthetic fixtures only)
+        shell: bash
+        run: node --test tests/*.test.mjs
+      - name: Linux loopback synthetic USB integration
+        if: runner.os == 'Linux'
+        run: node tests/phone-loopback.integration.mjs
+      - name: macOS installer syntax
+        if: runner.os != 'Windows'
+        run: bash -n Install-Mac.command
+      - name: Windows PowerShell parser (not install)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $tokens=$null; $errors=$null
+          [void][System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'Install-Node.ps1'),[ref]$tokens,[ref]$errors)
+          if ($errors) { $errors | Format-List | Out-String | Write-Error; exit 1 }
