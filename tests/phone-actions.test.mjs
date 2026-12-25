@@ -128,3 +128,22 @@ test('mirror launch is authoritatively bound to one USB ticket and no remote con
  const code=await readFile('bench/phone.mjs','utf8');
  assert.match(code,/\['--serial',serial,'--no-control','--no-audio','--no-clipboard-autosync'\]/);
 });
+test('remote support requires opt-in and opens only official attended provider links',async()=>{
+ const vm=await import('node:vm');
+ const page=await readFile('bench/index.html','utf8');
+ const start=page.indexOf(" const remoteConsent=$('remoteConsent')");
+ const end=page.indexOf(' function refreshToolkit()',start);
+ assert.ok(start>=0&&end>start);
+ const script=page.slice(start,end),nodes=Object.fromEntries(['remoteConsent','remoteHost','remoteHelper','remoteStatus'].map(k=>[k,{checked:false,disabled:true,textContent:''}]));
+ const opened=[];
+ const context=vm.createContext({$:id=>nodes[id],confirm:()=>true,window:{open:(...a)=>opened.push(a)}});
+ vm.runInContext(script,context);
+ nodes.remoteHost.onclick();assert.equal(opened.length,0);
+ nodes.remoteConsent.checked=true;nodes.remoteConsent.onchange();assert.equal(nodes.remoteHost.disabled,false);
+ nodes.remoteHost.onclick();assert.deepEqual(opened[0],['https://www.dwservice.net/en/download.html','_blank','noopener,noreferrer']);
+ assert.equal(nodes.remoteConsent.checked,false);assert.equal(nodes.remoteHost.disabled,true);
+ nodes.remoteConsent.checked=true;nodes.remoteConsent.onchange();nodes.remoteHelper.onclick();
+ assert.deepEqual(opened[1],['https://www.dwservice.net/','_blank','noopener,noreferrer']);
+ assert.match(nodes.remoteStatus.textContent,/Provider website requested/);
+ assert.doesNotMatch(script,/fetch\(|localStorage|sessionStorage|password|token|clipboard/i);
+});
